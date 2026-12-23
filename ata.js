@@ -1,0 +1,797 @@
+let dados=JSON.parse(localStorage.getItem('scorf')||'[]');
+let pendentes=JSON.parse(localStorage.getItem('scorf_pendentes')||'[]');
+let editIndex=-1, editOrigem='', selRow=0;
+const ids=["numAta","dataAta","congregacao","endCong","tipo","pauta","horaIni","horaFim","usuario","presidente","responsavel","funcResp","quemIniciou","funcIniciou","tempoOracao","quemCantou","funcCantou","qtdHino","numHinos","leitura","funcLeitura","livro","capitulo","versA","versAte","respAvisos","funcAvisos","disc1","discCong1","rec1","recCong1","fechada","alteracao","matriculaVoz","nomeVoz"];
+const API_ATAS = 'https://script.google.com/macros/s/AKfycbx1LmuCxotQM3ePfHKDHm60fByhm5CZi3-7d8qyJAV1Xysvj8KCNxeKpBSHAXoTPHLzVA/exec';
+const API_IGREJAS = 'https://script.google.com/macros/s/AKfycbycTnPctym3hLXZmsG-M-pgl_ZXNxqmY70GBXlSB9AytjVMVJP4jRZH6jYUx8OcnYiBuQ/exec';
+// 1 A 5 + DISCIPLINA E RECONCILIACAO - BUSCA NO CADASTRO
+const API_CADASTRO='https://script.google.com/macros/s/AKfycbzd_hobzlk6pb1cfdq-cZlmUDUJKzd67NgYOqTVt9fAy7YvTppf4c-Dsh1PFwVVUYCWMQ/exec';
+let CADASTRO_LISTA=[];
+let IGREJAS_LISTA = [];
+async function carregarCongregacoes(){
+  try{
+    let r = await fetch(API_IGREJAS + '?action=igrejas');
+    IGREJAS_LISTA = await r.json();
+  }catch(e){}
+}
+
+let elCong = document.getElementById('congregacao');
+let sugCong = document.getElementById('sugCong');
+if(elCong && sugCong){
+  elCong.addEventListener('input', ()=>{
+    let termo = (elCong.value||'').trim().toUpperCase();
+    if(termo.length < 2){ sugCong.style.display='none'; return; }
+    // PESQUISA SÓ PELA COLUNA B = nome
+    let achados = IGREJAS_LISTA.filter(x => (x.nome||'').toUpperCase().includes(termo)).slice(0,20);
+    if(!achados.length){ sugCong.style.display='none'; return; }
+    sugCong.innerHTML = achados.map((x,i)=>`<div data-i="${i}" style="padding:8px 10px;font-size:12px;font-weight:700;border-bottom:1px solid #eee;cursor:pointer">${x.nome.toUpperCase()}</div>`).join('');
+    sugCong.style.display='block';
+    sugCong.querySelectorAll('div').forEach(div=>{
+      div.onclick = ()=>{
+        let ig = achados[parseInt(div.dataset.i)];
+        elCong.value = ig.nome.toUpperCase();
+        let end = [ig.rua, ig.cidade, ig.uf, ig.cep].filter(Boolean).join(' - ');
+        document.getElementById('endCong').value = end.toUpperCase();
+        sugCong.style.display='none';
+      };
+    });
+  });
+}
+
+function fmtData(v){
+  if(!v) return '';
+  let s = String(v).trim();
+  // já está dd/mm/yyyy
+  if(/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
+  // vem yyyy-mm-dd ou yyyy-mm-ddT...
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return m[3]+'/'+m[2]+'/'+m[1];
+  // vem como Date do Sheets: Thu Dec 10 2026...
+  let d = new Date(v);
+  if(!isNaN(d)) return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+  return s;
+}
+function dataParaInput(v){
+  if(!v) return '';
+  let s = String(v).trim();
+  let m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(m) return m[3]+'-'+m[2]+'-'+m[1];
+  let m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m2) return m2[1]+'-'+m2[2]+'-'+m2[3];
+  let d = new Date(v);
+  if(!isNaN(d)) return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return s;
+}
+
+let focoAposMsg=null;
+function msgScorf(texto, campo){
+  focoAposMsg=campo||null;
+  let m=document.getElementById('msgScorf');
+  let t=document.getElementById('msgScorfTexto');
+  if(!m||!t){ alert(texto); return; }
+  t.textContent=texto;
+  m.style.display='flex';
+}
+function fecharMsgScorf(){
+  let m=document.getElementById('msgScorf');
+  if(m) m.style.display='none';
+  if(focoAposMsg){
+    let el=document.getElementById(focoAposMsg);
+    if(el){ el.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>el.focus(),100); }
+    focoAposMsg=null;
+  }
+}
+function gerarNumAta(){ let d=new Date(); let p=n=>String(n).padStart(2,'0'); return ""+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds()); }
+function novoNumAta(){ let e=document.getElementById('numAta'); if(e) e.value=gerarNumAta(); }
+function salvarPendentes(){ localStorage.setItem('scorf_pendentes', JSON.stringify(pendentes)); }
+
+function criarAviso(){
+  let el=document.getElementById('avisoSync');
+  if(el){
+    let b=document.getElementById('btnSync'); if(b) b.onclick=sincronizar;
+    let f=document.getElementById('btnFecharSync'); if(f) f.onclick=()=>{ el.style.display='none'; };
+    return;
+  }
+  let div=document.createElement('div');
+  div.id='avisoSync';
+  div.style.cssText='display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);background:#ff9800;color:#fff;padding:12px 16px;border-radius:12px;font-weight:800;font-size:13px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.3);text-align:center;max-width:92%';
+  div.innerHTML='<span id="avisoSyncTexto"></span> <button id="btnSync" onclick="sincronizar()" style="margin-left:8px;padding:8px 14px;background:#fff;color:#000;border:none;border-radius:8px;font-weight:800">SINCRONIZAR AGORA</button> <button id="btnFecharSync" style="margin-left:4px;padding:8px 10px;background:rgba(0,0,0,.2);color:#fff;border:none;border-radius:8px;font-weight:800">X</button>';
+  document.body.appendChild(div);
+  document.getElementById('btnSync').onclick=sincronizar;
+  document.getElementById('btnFecharSync').onclick=()=>{ document.getElementById('avisoSync').style.display='none'; };
+}
+
+function mostrarAvisoSync(texto){ criarAviso(); document.getElementById('avisoSyncTexto').textContent='SCORF - '+texto; document.getElementById('avisoSync').style.display='block'; }
+function esconderAvisoSync(){ let a=document.getElementById('avisoSync'); if(a) a.style.display='none'; }
+function atualizarAvisoPendentes(){ if(pendentes.length>0 && navigator.onLine) mostrarAvisoSync('VOCÊ VOLTOU ONLINE - '+pendentes.length+' ATA(S) PENDENTE(S) PARA SINCRONIZAR'); else if(pendentes.length>0 && !navigator.onLine) mostrarAvisoSync('OFFLINE - '+pendentes.length+' ATA(S) PENDENTE(S) - VAI SINCRONIZAR QUANDO VOLTAR A INTERNET'); else esconderAvisoSync(); }
+async function enviarParaApi(item){
+  let r=await fetch(API_ATAS,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(item)});
+  let txt=await r.text();
+  if(!txt.includes('"ok":true')) throw new Error(txt);
+  return true;
+}
+async function carregarDaPlanilha(){
+  if(!navigator.onLine) return;
+  try{
+    let r=await fetch(API_ATAS+'?action=listar');
+    let j=await r.json();
+    if(Array.isArray(j)){
+      dados=j;
+      localStorage.setItem('scorf',JSON.stringify(dados));
+      render();
+    }
+  }catch(e){}
+}
+async function sincronizar(){
+  if(!navigator.onLine){ msgScorf('VOCÊ AINDA ESTÁ OFFLINE'); return; }
+  if(pendentes.length===0){ msgScorf('NADA PARA SINCRONIZAR'); esconderAvisoSync(); return; }
+  document.getElementById('avisoSyncTexto').textContent='SCORF - SINCRONIZANDO '+pendentes.length+' ATA(S)... NÃO FECHE';
+  let falharam=[];
+  let ultimoErro='';
+  for(let item of [...pendentes]){
+    try{
+      await enviarParaApi(item);
+      pendentes=pendentes.filter(p=>p.numAta!==item.numAta);
+      salvarPendentes();
+    }catch(e){ ultimoErro=e.message||e; falharam.push(item); }
+  }
+  if(falharam.length===0){
+    msgScorf('SINCRONIZADO COM SUCESSO ✅');
+    esconderAvisoSync();
+    await carregarDaPlanilha();
+  } else {
+    msgScorf('FALHOU NA PLANILHA: '+ultimoErro);
+    atualizarAvisoPendentes();
+  }
+  render();
+}
+window.addEventListener('online',()=>{ atualizarAvisoPendentes(); });
+window.addEventListener('offline',()=>{ atualizarAvisoPendentes(); });
+
+const campos=ids.map(id=>document.getElementById(id)).filter(Boolean);
+// CORREÇÃO BO 1: se a lista suspensa tá aberta, o Enter é da lista, não pula campo
+const SUG_POR_CAMPO={congregacao:'sugCong', responsavel:'sugResp', quemIniciou:'sugQuem', quemCantou:'sugCantou', respAvisos:'sugAvisos', leitura:'sugLeitura', tipo:'sugTipo', livro:'sugLivro'};
+function sugAberta(id){
+  const sugId=SUG_POR_CAMPO[id];
+  if(!sugId) return false;
+  const s=document.getElementById(sugId);
+  return s && s.style.display!=='none' && s.querySelectorAll('div').length>0;
+}
+campos.forEach((c,i)=>{c.addEventListener('keydown',e=>{if(e.key==='Enter' && c.id!=='pauta'){
+  if(sugAberta(c.id)) return; // deixa o bloco da lista resolver
+  e.preventDefault(); campos[i+1]?campos[i+1].focus():salvar()
+}})});
+function getForm(){ let o={}; ids.forEach(id=>{ let el=document.getElementById(id); if(el) o[id]=el.value.trim().toUpperCase(); else o[id]=''; }); 
+let nomeSolto=(document.getElementById('disc1Input')?.value||'').trim().toUpperCase();
+let congSolta=(document.getElementById('discCong1')?.value||'').trim().toUpperCase();
+let todosDisc=[...listaDiscArr];
+if(nomeSolto){
+  let junto=congSolta ? nomeSolto+' - '+congSolta : nomeSolto;
+  if(!todosDisc.includes(junto)) todosDisc.push(junto);
+}
+o.disc1 = todosDisc.join(' ; ');
+o.discCong1 = todosDisc.map(x=>x.includes(' - ') ? x.split(' - ').slice(1).join(' - ') : '').filter(Boolean).join(' ; ');
+o.rec1 = listaRecArr.join(' ; ');
+return o;
+}
+
+async function salvar(){
+  let o=getForm();
+  if(!o.congregacao){msgScorf('Preencha CONGREGAÇÃO','congregacao');return}
+  if(navigator.onLine){
+    try{
+      await enviarParaApi(o);
+      if(editOrigem==='pendente' && editIndex>=0) pendentes.splice(editIndex,1);
+      if(editOrigem==='pendente') salvarPendentes();
+      editIndex=-1; editOrigem='';
+      limpar(); render(); atualizarAvisoPendentes();
+      msgScorf('SALVO NA PLANILHA ✅');
+      await carregarDaPlanilha();
+      return;
+    }catch(e){
+      let idx=pendentes.findIndex(p=>p.numAta===o.numAta);
+      if(idx>=0) pendentes[idx]=o; else pendentes.push(o);
+      salvarPendentes();
+      editIndex=-1; editOrigem='';
+      limpar(); render(); atualizarAvisoPendentes();
+      msgScorf('FALHOU NA PLANILHA: '+(e.message||e)+' - SALVO COMO PENDENTE');
+      return;
+    }
+  }
+  if(editOrigem==='pendente' && editIndex>=0){ pendentes[editIndex]=o; }
+  else{
+    let idx=pendentes.findIndex(p=>p.numAta===o.numAta);
+    if(idx>=0) pendentes[idx]=o; else pendentes.push(o);
+  }
+  editIndex=-1; editOrigem='';
+  salvarPendentes();
+  limpar(); render(); atualizarAvisoPendentes();
+  msgScorf('SALVO OFFLINE ✅ - VAI SINCRONIZAR QUANDO VOLTAR A INTERNET');
+}
+
+function limpar(){
+  ids.forEach(id=>{ let el=document.getElementById(id); if(el && id!=='presidente'&&id!=='numAta') el.value=''; });
+  // Campos que não estão no ids e por isso não limpavam
+  ['numHinos2','numHinos3','capVers','disc1Input','rec1Input','discCong1','recCong1'].forEach(id=>{
+    let el=document.getElementById(id); if(el) el.value='';
+  });
+  let p=document.getElementById('presidente'); if(p) p.value='PR ELIEZER MIRANDA BARBOSA';
+  listaDiscArr=[]; listaRecArr=[]; renderDisc(); renderRec(); novoNumAta(); editIndex=-1; editOrigem='';
+  // Atualiza hinos pra congelar os 3 de novo e limpar a leitura
+  if(typeof atualizarHinos==='function') atualizarHinos();
+  let dh=document.getElementById('descHinos'); if(dh) dh.textContent='';
+  let dc=document.getElementById('descCapVers'); if(dc) dc.textContent='';
+}
+
+let MEMBROS={};
+async function carregarMembros(){ let cache=JSON.parse(localStorage.getItem('scorf_membros')||'[]'); if(cache.length) cache.forEach(m=>{ let nome=(m.nome||'').toUpperCase(); let funcao=(m.funcao||'').toUpperCase(); if(nome) MEMBROS[nome]=funcao; }); if(navigator.onLine){ try{ let r=await fetch(API_ATAS+'?action=membros'); let j=await r.json(); if(Array.isArray(j) && j.length){ localStorage.setItem('scorf_membros',JSON.stringify(j)); j.forEach(m=>{ let nome=(m.nome||m.name||'').toUpperCase(); let funcao=(m.funcao||m.cargo||m.role||'').toUpperCase(); if(nome) MEMBROS[nome]=funcao; }); } }catch(e){} } if(!Object.keys(MEMBROS).length) MEMBROS={"PR ELIEZER MIRANDA BARBOSA":"PRESIDENTE","JOÃO SILVA":"DIÁCONO","MARIA SOUZA":"DIACONISA"}; let dl=document.getElementById('listaMembros'); if(dl) dl.innerHTML=Object.keys(MEMBROS).map(n=>`<option value="${n}">`).join(''); preencherFuncao('responsavel','funcResp'); preencherFuncao('quemIniciou','funcIniciou'); }
+function preencherFuncao(idNome,idFuncao){ let a=document.getElementById(idNome), b=document.getElementById(idFuncao); if(!a||!b) return; let nome=a.value.trim().toUpperCase(); if(MEMBROS[nome]) b.value=MEMBROS[nome]; }
+
+['responsavel','quemIniciou'].forEach(id=>{ let el=document.getElementById(id); if(!el) return; let func=id==='responsavel'?'funcResp':'funcIniciou'; el.addEventListener('change',()=>preencherFuncao(id,func)); el.addEventListener('input',()=>preencherFuncao(id,func)); });
+
+// BUSCA RESPONSÁVEL E QUEM INICIOU - IGUAL LOCAL, MAS USANDO MEMBROS
+function setupBuscaMembro(idInput, idSug){
+  let inp = document.getElementById(idInput);
+  let sug = document.getElementById(idSug);
+  if(!inp || !sug) return;
+  inp.addEventListener('input', ()=>{
+    let termo = (inp.value||'').trim().toUpperCase();
+    if(termo.length < 2){ sug.style.display='none'; return; }
+    let achados = Object.keys(MEMBROS).filter(n => n.includes(termo)).slice(0,20);
+    if(!achados.length){ sug.style.display='none'; return; }
+    sug.innerHTML = achados.map(n=>`<div style="padding:10px 12px;font-weight:800;border-bottom:1px solid #eee;cursor:pointer">${n}</div>`).join('');
+    sug.style.display='block';
+    sug.querySelectorAll('div').forEach((div,i)=>{
+      div.onclick = ()=>{
+        inp.value = achados[i];
+        sug.style.display='none';
+        let func = idInput==='responsavel' ? 'funcResp' : 'funcIniciou';
+        preencherFuncao(idInput, func);
+        inp.dispatchEvent(new Event('change'));
+      };
+    });
+  });
+  document.addEventListener('click', e=>{ if(!inp.contains(e.target) && !sug.contains(e.target)) sug.style.display='none'; });
+}
+carregarMembros();
+
+let listaDiscArr=[];
+let listaRecArr=[];
+function addDisc(){
+  let inp=document.getElementById('disc1Input');
+  let cong=document.getElementById('discCong1');
+  if(!inp) return;
+  let nome=inp.value.trim().toUpperCase();
+  let c=cong ? cong.value.trim().toUpperCase() : '';
+  if(!nome){ msgScorf('Digite o nome do disciplinado','disc1Input'); return; }
+  let junto=c ? nome+' - '+c : nome;
+  if(!listaDiscArr.includes(junto)) listaDiscArr.push(junto);
+  inp.value=''; if(cong) cong.value='';
+  renderDisc(); carregarDisciplinados();
+  inp.focus();
+}
+
+
+function delDisc(i){ listaDiscArr.splice(i,1); renderDisc(); carregarDisciplinados(); }
+
+function renderDisc(){
+  let el=document.getElementById('listaDisc'); if(!el) return;
+  el.innerHTML=listaDiscArr.map((n,i)=>{
+    let partes=n.split(' - ');
+    let nome=partes[0];
+    let cong=partes.slice(1).join(' - ');
+    return `<div class="disc-linha"><span class="disc-nome">${nome}</span><span class="disc-cong">${cong}</span><button onclick="delDisc(${i})">X</button></div>`;
+  }).join('');
+  let h=document.getElementById('disc1'); if(h) h.value=listaDiscArr.join(' ; ');
+}
+
+let discInput=document.getElementById('disc1Input');
+if(discInput) discInput.addEventListener('keydown',e=>{ if(e.key==='Enter'){ let s=document.getElementById('sugDisc'); if(s&&s.style.display!=='none') return; e.preventDefault(); addDisc();} });
+
+function carregarDisciplinados(){ let todos=[]; dados.forEach(d=>{ if(d.disc1) d.disc1.split(' ; ').forEach(n=>{ if(n.trim()) todos.push({nome:n.trim(),cong:d.discCong1||''}); }); }); listaDiscArr.forEach(n=> todos.push({nome:n,cong:document.getElementById('discCong1')?.value||''})); let dl=document.getElementById('listaDisciplinados'); if(dl) dl.innerHTML=[...new Map(todos.map(x=>[x.nome,x])).values()].map(x=>`<option value="${x.nome}">`).join(''); return todos; }
+
+function addRec(){
+  let inp=document.getElementById('rec1Input'); if(!inp) return;
+  let v=inp.value.trim().toUpperCase(); if(!v) return;
+  let todos=carregarDisciplinados();
+  let achado=todos.find(x=>x.nome===v || x.nome.split(' - ')[0]===v);
+  let rc=document.getElementById('recCong1');
+  if(achado && achado.cong && rc) rc.value=achado.cong;
+  let congRec=(rc?.value||'').trim().toUpperCase();
+  if(congRec.includes(' - ')) congRec=congRec.split(' - ').slice(1).join(' - ');
+  let nomeLimpo=v.split(' - ')[0];
+  let juntoRec=congRec ? nomeLimpo+' - '+congRec : nomeLimpo;
+  if(!listaRecArr.includes(juntoRec)) listaRecArr.push(juntoRec);
+  inp.value=''; if(rc) rc.value='';
+  renderRec(); inp.focus();
+}
+
+function delRec(i){ listaRecArr.splice(i,1); renderRec(); }
+function renderRec(){
+  let el=document.getElementById('listaRec'); if(!el) return;
+  el.innerHTML=listaRecArr.map((n,i)=>{
+    let partes=n.split(' - ');
+    let nome=partes[0];
+    let cong=partes.slice(1).join(' - ');
+    return `<div class="disc-linha"><span class="disc-nome">${nome}</span><span class="disc-cong">${cong}</span><button onclick="delRec(${i})">X</button></div>`;
+  }).join('');
+  let h=document.getElementById('rec1'); if(h) h.value=listaRecArr.join(' ; ');
+}
+
+let recInput=document.getElementById('rec1Input');
+if(recInput){ recInput.addEventListener('focus',carregarDisciplinados); recInput.addEventListener('keydown',e=>{ if(e.key==='Enter'){ let s=document.getElementById('sugRec'); if(s&&s.style.display!=='none') return; e.preventDefault(); addRec();} }); }
+let micLiberado=false;
+async function pedirPermissaoMic(){ try{ let s=await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t=>t.stop()); micLiberado=true; let st=document.getElementById('statusVoz'); if(st) st.textContent='SCORF - ✅ MICROFONE LIBERADO - PODE FALAR DIRETO'; }catch(e){ let st=document.getElementById('statusVoz'); if(st) st.textContent='SCORF - ❌ CLIQUE EM PERMITIR AO ACESSAR O SITE, SENÃO ELE VAI PERGUNTAR TODA VEZ'; } }
+function norm(s){ return (s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+async function iniciarVoz(){ let mat=(document.getElementById('matriculaVoz')?.value||'').trim(); let nome=norm(document.getElementById('nomeVoz')?.value); if(!mat){ msgScorf('DIGITE PRIMEIRO A MATRÍCULA','matriculaVoz'); return; } if(!nome){ msgScorf('DIGITE PRIMEIRO O NOME COMPLETO','nomeVoz'); return; }if(document.getElementById('chkSemVoz') && document.getElementById('chkSemVoz').checked){
+  document.getElementById('statusVoz').textContent = 'Modo digitação - sem voz. Digite a pauta.';
+  return;
+} 
+let Rec=window.SpeechRecognition || window.webkitSpeechRecognition; if(!Rec){ msgScorf('SEU CELULAR NÃO SUPORTA VOZ, DIGITE'); return; } let rec=new Rec(); rec.lang='pt-BR'; rec.interimResults=false; let st=document.getElementById('statusVoz'); if(st) st.textContent='SCORF - 🎤 OUVINDO... FALE: '+mat+' '+nome+' + O TEXTO DA ATA'; rec.start(); rec.onresult=e=>{ let falado=e.results[0][0].transcript; let faladoNorm=norm(falado); let esperado=norm(mat+' '+nome); if(!faladoNorm.startsWith(esperado)){ if(st) st.textContent='SCORF - ❌ NÃO RECONHECIDO - VOCÊ NÃO FALOU A MATRÍCULA + NOME CERTO. TENTE DE NOVO.'; return; } let texto=falado.slice(esperado.length).trim(); let pauta=document.getElementById('pauta'); pauta.value=(pauta.value ? pauta.value+' ' : '')+texto.toUpperCase(); if(st) st.textContent='SCORF - ✅ RECONHECIDO - TEXTO ADICIONADO NA PAUTA'; }; rec.onerror=()=>{ if(st) st.textContent='SCORF - ❌ ERRO NO MICROFONE, TENTE DE NOVO'; }; }
+
+function render(){
+  let pesqEl=document.getElementById('pesquisa'); if(!pesqEl) return;
+  let q=(pesqEl.value||'').toUpperCase();
+  let todos=[...pendentes.map(d=>({...d,_origem:'pendente'})), ...dados.map(d=>({...d,_origem:'planilha'}))];
+  let lista=todos.filter(d=>ids.map(id=>d[id]||'').join(' ').toUpperCase().includes(q)).slice(0,20);
+  document.getElementById('tbody').innerHTML=lista.map((d,i)=>{
+
+let vals=[d.numAta,fmtData(d.dataAta),d.congregacao,d.endCong,d.tipo,d.pauta,d.horaIni,d.horaFim,d.usuario,d.presidente,d.responsavel,d.funcResp,d.quemIniciou,d.funcIniciou,d.tempoOracao,d.quemCantou,d.funcCantou,d.qtdHino,d.numHinos,d.leitura,d.funcLeitura,d.livro,d.capitulo,d.versA,d.versAte,d.respAvisos,d.funcAvisos,d.disc1,d.discCong1,d.rec1,d.recCong1,d.fechada,d.alteracao,d.matriculaVoz,d.nomeVoz];
+      let chave = "'" + String(d.numAta).replace(/'/g,"") + "','" + d._origem + "'";return `<tr tabindex="0" onclick="selecionar(this,${i})" ondblclick="editarPorNumAta(${chave})"><td><input type="checkbox"></td>${vals.map(v=>`<td>${v||''}</td>`).join('')}</tr>`
+  }).join('')||'<tr><td colspan="36" style="text-align:center;padding:20px">NENHUM REGISTRO</td></tr>';
+  document.getElementById('total').textContent=todos.length+' REGISTROS';
+  document.getElementById('contador').textContent=lista.length+' / '+todos.length;
+}
+
+function selecionar(tr,i){document.querySelectorAll('tbody tr').forEach(r=>r.classList.remove('sel')); tr.classList.add('sel'); selRow=i}
+
+function editarPorNumAta(numAta, origem){
+  let d=null;
+  if(origem==='pendente'){
+    editIndex=pendentes.findIndex(p=>String(p.numAta)===String(numAta));
+    if(editIndex>=0){ d=pendentes[editIndex]; editOrigem='pendente'; }
+  } else {
+    let idx=dados.findIndex(p=>String(p.numAta)===String(numAta));
+    if(idx>=0){ d=dados[idx]; editIndex=-1; editOrigem='planilha'; }
+  }
+  if(!d) return;
+  ids.forEach(id=>{ let el=document.getElementById(id); if(!el) return; if(id==='dataAta') el.value=dataParaInput(d[id]||''); else el.value=d[id]||''; });
+  listaDiscArr = d.disc1 ? d.disc1.split(' ; ').map(s=>s.trim()).filter(Boolean) : [];
+  listaRecArr = d.rec1 ? d.rec1.split(' ; ').map(s=>s.trim()).filter(Boolean) : [];
+  renderDisc(); renderRec();
+  if(typeof trocarAba==='function') trocarAba('cadastro'); else window.scrollTo({top:0,behavior:'smooth'});
+}
+function editar(i){
+  let todos=[...pendentes, ...dados];
+  let d=todos[i];
+  if(!d) return;
+  editarPorNumAta(d.numAta, i < pendentes.length ? 'pendente' : 'planilha');
+}
+
+function marcarTodos(v){document.querySelectorAll('#tbody input[type=checkbox]').forEach(c=>c.checked=v)}
+// CORREÇÃO BO 2: seta + Enter na tabela - só quando o foco tá na tabela/pesquisa, não digitando
+document.addEventListener('keydown',e=>{
+  const foco=document.activeElement;
+  const naTabela = foco && (foco.closest('#tbody') || foco.id==='pesquisa');
+  if(!naTabela) return;
+  let rows=[...document.querySelectorAll('#tbody tr')]; if(!rows.length) return;
+  if(e.key==='ArrowDown'){ e.preventDefault(); selRow=Math.min(selRow+1,rows.length-1); rows[selRow].focus(); selecionar(rows[selRow],selRow); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); selRow=Math.max(selRow-1,0); rows[selRow].focus(); selecionar(rows[selRow],selRow); }
+  else if(e.key==='Enter' && foco.closest('#tbody')){ e.preventDefault(); rows[selRow]?.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); }
+});
+function trocarAba(qual){ let cadastro=document.getElementById('abaCadastro'); let ata=document.getElementById('abaAta'); let pesquisa=document.getElementById('abaPesquisa'); let btnSalvar=document.getElementById('btnSalvar'); let btnLimpar=document.getElementById('btnLimpar'); let btnNovo=document.getElementById('btnNovo'); let btnAta=document.getElementById('btnAta'); let btnPesquisa=document.getElementById('btnPesquisa'); if(cadastro) cadastro.style.display=qual==='cadastro'?'flex':'none'; if(ata) ata.style.display=qual==='ata'?'block':'none'; if(pesquisa) pesquisa.style.display=qual==='pesquisa'?'block':'none'; let travado=qual!=='cadastro'; if(btnSalvar) btnSalvar.disabled=travado; if(btnLimpar) btnLimpar.disabled=travado; if(btnNovo) btnNovo.disabled=travado; if(btnAta){ if(qual==='ata'){ btnAta.textContent='Voltar'; btnAta.onclick=()=>trocarAba('cadastro'); } else{ btnAta.textContent='Pauta'; btnAta.onclick=()=>trocarAba('ata'); } } if(btnPesquisa){ if(qual==='pesquisa'){ btnPesquisa.textContent='Voltar'; btnPesquisa.onclick=()=>trocarAba('cadastro'); } else{ btnPesquisa.textContent='Pesquisa'; btnPesquisa.onclick=()=>trocarAba('pesquisa'); } } if(qual==='pesquisa'){ render(); let p=document.getElementById('pesquisa'); if(p) p.focus(); } if(qual==='ata'){ let p=document.getElementById('pauta'); if(p) p.focus(); } window.scrollTo({top:0,behavior:'smooth'}); }
+
+novoNumAta();
+let pres=document.getElementById('presidente'); if(pres) pres.value='PR ELIEZER MIRANDA BARBOSA';
+render(); atualizarAvisoPendentes(); carregarDisciplinados(); carregarDaPlanilha(); carregarCongregacoes();
+
+// CAPVERS - DIGITA SÓ NÚMERO E ELE FORMATA 00.00-00 ou 000.00-00
+
+function numExtenso(n){
+  n = parseInt(n,10); if(isNaN(n)) return '';
+  let u = ['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  let d = ['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  if(n < 20) return u[n];
+  if(n < 100) return d[Math.floor(n/10)] + (n%10 ? ' e '+u[n%10] : '');
+  if(n === 100) return 'cem';
+  if(n < 200) return 'cento' + (n%100 ? ' e '+numExtenso(n%100) : '');
+  return String(n);
+}
+
+let inpCapVers = document.getElementById('capVers');
+let inpLivro = document.getElementById('livro');
+if(inpCapVers){
+  function formatarCapVers(){
+    let raw = inpCapVers.value.trim();
+    // Deixa só número, ponto e traço enquanto digita
+    let limpo = raw.replace(/[^0-9.\-]/g,'');
+    if(limpo !== raw) inpCapVers.value = limpo;
+    // Só formata quando já tem as 3 partes
+    let partes = limpo.split(/[.\-]+/).map(p => p.replace(/\D/g,'')).filter(p => p !== '');
+    if(partes.length === 3){
+      let cap = partes[0].length >= 3 ? partes[0].slice(0,3) : partes[0].padStart(2,'0');
+      let vA = partes[1].length >= 3 ? partes[1].slice(0,3) : partes[1].padStart(2,'0');
+      let vAte = partes[2].length >= 3 ? partes[2].slice(0,3) : partes[2].padStart(2,'0');
+      inpCapVers.value = cap + '.' + vA + '-' + vAte;
+      document.getElementById('capitulo').value = cap;
+      document.getElementById('versA').value = vA;
+      document.getElementById('versAte').value = vAte;
+      let livroRaw = inpLivro ? inpLivro.value.trim().toLowerCase() : '';
+      let livroTxt = livroRaw ? 'Livro de ' + livroRaw.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') + ', ' : '';
+      let desc = document.getElementById('descCapVers');
+      if(desc) desc.textContent = `${livroTxt}Capítulo ${numExtenso(cap)}, versículo ${numExtenso(vA)} ao versículo ${numExtenso(vAte)}`;
+    } else {
+      let desc = document.getElementById('descCapVers');
+      if(desc) desc.textContent = limpo ? 'Continue digitando...' : '';
+    }
+  }
+  // Enquanto digita, não trava. Quando sair do campo, arruma.
+  inpCapVers.addEventListener('input', ()=>{
+    let v = inpCapVers.value.replace(/[^0-9.\-]/g,'');
+    if(v !== inpCapVers.value) inpCapVers.value = v;
+  });
+  inpCapVers.addEventListener('blur', formatarCapVers);
+  inpCapVers.addEventListener('change', formatarCapVers);
+  if(inpLivro) inpLivro.addEventListener('input', formatarCapVers);
+}
+
+// QTD HINO - LIBERA CONFORME A QTD + LEITURA POR EXTENSO
+let qtdEl = document.getElementById('qtdHino');
+let h1 = document.getElementById('numHinos');
+let h2 = document.getElementById('numHinos2');
+let h3 = document.getElementById('numHinos3');
+let descH = document.getElementById('descHinos');
+
+function atualizarHinos(){
+  let q = parseInt(qtdEl.value, 10) || 0;
+  if(q > 3){ q = 3; qtdEl.value = '3'; }
+  const campos = [h1, h2, h3];
+  campos.forEach((el, i) => {
+    const liberar = i < q;
+    el.disabled = !liberar;
+    el.style.opacity = liberar ? '1' : '.45';
+    if(!liberar) el.value = '';
+  });
+  const nums = campos.slice(0, q).map(e => e.value.trim()).filter(v => v !== '');
+  if(!nums.length){ if(descH) descH.textContent = ''; return; }
+  const ext = nums.map(n => numExtensoHino(n));
+  const texto = ext.length === 1
+    ? 'Foi cantado o hino ' + ext[0] + '.'
+    : 'Foi cantado os hinos ' + ext.slice(0, -1).join(', ') + ' e ' + ext[ext.length - 1] + '.';
+  if(descH) descH.textContent = texto;
+}
+if(qtdEl) qtdEl.addEventListener('input', () => {
+  qtdEl.value = qtdEl.value.replace(/\D/g, '').slice(0, 1);
+  atualizarHinos();
+});
+[h1, h2, h3].forEach(el => { if(el) el.addEventListener('input', () => {
+  el.value = el.value.replace(/\D/g, '').slice(0, 3);
+  atualizarHinos();
+});});
+atualizarHinos();
+
+function numExtensoHino(n){
+  n = parseInt(n,10); if(isNaN(n)) return '';
+  if(n === 0) return 'zero';
+  if(n === 100) return 'cem';
+  const u = ['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const d = ['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const c = ['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  const cent = Math.floor(n/100), resto = n%100;
+  let txt = '';
+  if(cent > 0) txt = c[cent];
+  if(resto > 0){
+    if(txt) txt += ' e ';
+    if(resto < 20) txt += u[resto];
+    else{
+      txt += d[Math.floor(resto/10)];
+      if(resto % 10 > 0) txt += ' e ' + u[resto % 10];
+    }
+  }
+  return txt;
+}
+
+// SETA + ENTER NAS LISTAS - AGORA SEM BRIGA, SÓ KEYDOWN - PC + CELULAR
+(function(){
+  function ligar(inputId, sugId){
+    const input = document.getElementById(inputId);
+    const sug = document.getElementById(sugId);
+    if(!input || !sug) return;
+    let idx = -1;
+    const itens = ()=> [...sug.querySelectorAll('div')];
+    function pintar(){
+      itens().forEach((d,i)=>{
+        d.style.background = i===idx ? '#0f2a4a' : '';
+        d.style.color = i===idx ? '#fff' : '';
+      });
+    }
+    // CELULAR - toque: dispara o click da lista antes do campo perder o foco
+    sug.addEventListener('touchstart', (e)=>{
+      const div = e.target.closest('div');
+      if(!div) return;
+      e.preventDefault();
+      div.click();
+    }, {passive:false});
+    sug.addEventListener('mousedown', (e)=>{
+      const div = e.target.closest('div');
+      if(!div) return;
+      e.preventDefault();
+      div.click();
+    });
+    input.addEventListener('input', ()=>{ idx=-1; });
+    input.addEventListener('keydown', (e)=>{
+      const lista = itens();
+      const visivel = sug.style.display!=='none' && lista.length>0;
+      if(!visivel) return;
+      if(e.key==='ArrowDown'){
+        e.preventDefault(); e.stopPropagation();
+        idx = (idx+1) % lista.length; pintar();
+      } else if(e.key==='ArrowUp'){
+        e.preventDefault(); e.stopPropagation();
+        idx = (idx-1+lista.length) % lista.length; pintar();
+      } else if(e.key==='Enter'){
+        e.preventDefault(); e.stopPropagation();
+        const alvo = lista[idx>=0 ? idx : 0];
+        if(!alvo) return;
+        const textoAntes = input.value;
+        const textoAlvo = alvo.textContent.trim();
+        // PC - usa o click original que já preenche endereço/função
+        alvo.click();
+        idx=-1;
+        // CELULAR / FALLBACK - se o click não preencheu, preenche na mão
+        setTimeout(()=>{
+          if(input.value===textoAntes || input.value!==textoAlvo){
+            input.value = textoAlvo;
+            if(inputId==='congregacao'){
+              const ig = IGREJAS_LISTA.find(x=>(x.nome||'').toUpperCase()===textoAlvo);
+              if(ig){ const end=[ig.rua, ig.cidade, ig.uf, ig.cep].filter(Boolean).join(' - '); const elEnd=document.getElementById('endCong'); if(elEnd) elEnd.value=end.toUpperCase(); }
+            } else {
+              const func = inputId==='responsavel' ? 'funcResp' : 'funcIniciou';
+              preencherFuncao(inputId, func);
+            }
+          }
+          sug.style.display='none';
+        }, 30);
+      }
+    });
+  }
+  ligar('congregacao','sugCong');
+})();
+
+// HORA HH:MM - DIGITA 1350 VIRA 13:50
+['horaIni','horaFim'].forEach(id=>{
+  let el=document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('input',()=>{
+    let v=el.value.replace(/\D/g,'').slice(0,4);
+    if(v.length>2) v=v.slice(0,2)+':'+v.slice(2);
+    el.value=v;
+  });
+  el.addEventListener('blur',()=>{
+    let v=el.value.replace(/\D/g,'');
+    if(!v){ el.value=''; return; }
+    v=v.padStart(4,'0').slice(0,4);
+    let h=Math.min(parseInt(v.slice(0,2)),23);
+    let m=Math.min(parseInt(v.slice(2)),59);
+    el.value=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
+  });
+});
+
+// TIPO REUNIAO - LISTA IGUAL A DO LOCAL
+(function(){
+  const TIPOS=['ASSEMBLEIA GERAL','CEIA E BATISMO','CEIA MENSAL','COORDENADOR DE SETOR','DIREGENTE DE CONGREGAÇAO','DIRETORIA GERAL','FIM DE ANO','LIDERES DE DEPARTAMENTO','MINISTERIO GERAL','MISSOES','PASTOR DE CAMPO','POSSE DE DIRIGENTE','VIGILIA NO MONTE'];
+  const inp=document.getElementById('tipo');
+  const sug=document.getElementById('sugTipo');
+  if(!inp||!sug) return;
+  let idx=-1;
+
+  function mostrar(){
+    const termo=(inp.value||'').trim().toUpperCase();
+    if(termo.length<1){ sug.style.display='none'; return; }
+    const achados=TIPOS.filter(t=>t.includes(termo));
+    if(!achados.length){ sug.style.display='none'; return; }
+    sug.innerHTML=achados.map(t=>`<div style="padding:8px 10px;font-size:12px;font-weight:700;border-bottom:1px solid #eee;cursor:pointer">${t}</div>`).join('');
+    sug.style.display='block'; idx=-1;
+    sug.querySelectorAll('div').forEach((div,i)=>{
+      div.onclick=()=>{ inp.value=div.textContent.trim(); sug.style.display='none'; };
+      div.onmouseenter=()=>{
+        idx=i;
+        sug.querySelectorAll('div').forEach((d,j)=>{ d.style.background=j===idx?'#0f2a4a':''; d.style.color=j===idx?'#fff':''; });
+      };
+      div.onmouseleave=()=>{ div.style.background=''; div.style.color=''; };
+    });
+  }
+  inp.addEventListener('input',mostrar);
+  inp.addEventListener('keydown',e=>{
+    const itens=[...sug.querySelectorAll('div')];
+    if(sug.style.display==='none'||!itens.length) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault(); e.stopPropagation();
+      idx=e.key==='ArrowDown' ? (idx+1)%itens.length : (idx-1+itens.length)%itens.length;
+      itens.forEach((d,i)=>{ d.style.background=i===idx?'#0f2a4a':''; d.style.color=i===idx?'#fff':''; });
+    } else if(e.key==='Enter'){
+      e.preventDefault(); e.stopPropagation();
+      itens[idx>=0?idx:0].click();
+    }
+  });
+  sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
+  sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
+  document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
+})();
+
+// DATA DD/MM/AAAA - DIGITA 14022026 VIRA 14/02/2026
+(function(){
+  let el=document.getElementById('dataAta');
+  if(!el) return;
+  el.addEventListener('input',()=>{
+    let v=el.value.replace(/\D/g,'').slice(0,8);
+    if(v.length>4) v=v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4);
+    else if(v.length>2) v=v.slice(0,2)+'/'+v.slice(2);
+    el.value=v;
+  });
+  el.addEventListener('blur',()=>{
+    let v=el.value.replace(/\D/g,'');
+    if(!v){ el.value=''; return; }
+    if(v.length<8) return;
+    let d=Math.min(Math.max(parseInt(v.slice(0,2)),1),31);
+    let m=Math.min(Math.max(parseInt(v.slice(2,4)),1),12);
+    el.value=String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0')+'/'+v.slice(4);
+  });
+})();
+// EDITAR: AGORA O CAMPO E TEXTO, ENTAO VOLTA DD/MM/AAAA E NAO MAIS AAAA-MM-DD
+function dataParaInput(v){ return fmtData(v); }
+
+// LIVRO - 66 LIVROS - LISTA IGUAL A DO TIPO REUNIAO
+(function(){
+
+  const LIVROS=['GÊNESIS','ÊXODO','LEVÍTICO','NÚMEROS','DEUTERONÔMIO','JOSUÉ','JUÍZES','RUTE','1 SAMUEL','2 SAMUEL','1 REIS','2 REIS','1 CRÔNICAS','2 CRÔNICAS','ESDRAS','NEEMIAS','ESTER','JÓ','SALMOS','PROVÉRBIOS','ECLESIASTES','CANTARES','ISAÍAS','JEREMIAS','LAMENTAÇÕES','EZEQUIEL','DANIEL','OSEIAS','JOEL','AMÓS','OBADIAS','JONAS','MIQUEIAS','NAUM','HABACUQUE','SOFONIAS','AGEU','ZACARIAS','MALAQUIAS','MATEUS','MARCOS','LUCAS','JOÃO','ATOS','ROMANOS','1 CORÍNTIOS','2 CORÍNTIOS','GÁLATAS','EFÉSIOS','FILIPENSES','COLOSSENSES','1 TESSALONICENSES','2 TESSALONICENSES','1 TIMÓTEO','2 TIMÓTEO','TITO','FILEMOM','HEBREUS','TIAGO','1 PEDRO','2 PEDRO','1 JOÃO','2 JOÃO','3 JOÃO','JUDAS','APOCALIPSE'];
+  const inp=document.getElementById('livro');
+  const sug=document.getElementById('sugLivro');
+  if(!inp||!sug) return;
+  let idx=-1, ignorar=false;
+  const semAcento=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+  function mostrar(){
+    if(ignorar) return;
+    const termo=semAcento(inp.value.trim());
+    if(termo.length<1){ sug.style.display='none'; return; }
+    const achados=LIVROS.filter(l=>semAcento(l).includes(termo));
+    if(!achados.length){ sug.style.display='none'; return; }
+    sug.innerHTML=achados.map(l=>`<div style="padding:8px 10px;font-size:12px;font-weight:700;border-bottom:1px solid #eee;cursor:pointer">${l}</div>`).join('');
+    sug.style.display='block'; idx=-1;
+    sug.querySelectorAll('div').forEach((div,i)=>{
+      div.onclick=()=>{
+        inp.value=div.textContent.trim();
+        sug.style.display='none';
+        ignorar=true;
+        inp.dispatchEvent(new Event('input'));
+        ignorar=false;
+      };
+      div.onmouseenter=()=>{
+        idx=i;
+        sug.querySelectorAll('div').forEach((d,j)=>{ d.style.background=j===idx?'#0f2a4a':''; d.style.color=j===idx?'#fff':''; });
+      };
+      div.onmouseleave=()=>{ div.style.background=''; div.style.color=''; };
+    });
+  }
+  inp.addEventListener('input',mostrar);
+  inp.addEventListener('keydown',e=>{
+    const itens=[...sug.querySelectorAll('div')];
+    if(sug.style.display==='none'||!itens.length) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault(); e.stopPropagation();
+      idx=e.key==='ArrowDown' ? (idx+1)%itens.length : (idx-1+itens.length)%itens.length;
+      itens.forEach((d,i)=>{ d.style.background=i===idx?'#0f2a4a':''; d.style.color=i===idx?'#fff':''; });
+      itens[idx].scrollIntoView({block:'nearest'});
+    } else if(e.key==='Enter'){
+      e.preventDefault(); e.stopPropagation();
+      itens[idx>=0?idx:0].click();
+    }
+  });
+  sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
+  sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
+  document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
+})();
+
+// DISC CONG E REC CONG - BUSCA IGUAL AO LOCAL
+(function(){
+  function ligarCong(idInput,idSug){
+    const inp=document.getElementById(idInput), sug=document.getElementById(idSug);
+    if(!inp||!sug) return;
+    let idx=-1;
+    inp.addEventListener('input',()=>{
+      const termo=(inp.value||'').trim().toUpperCase(); idx=-1;
+      if(termo.length<2){ sug.style.display='none'; return; }
+      const achados=IGREJAS_LISTA.filter(x=>(x.nome||'').toUpperCase().includes(termo)).slice(0,20);
+      if(!achados.length){ sug.style.display='none'; return; }
+      sug.innerHTML=achados.map(x=>`<div style="padding:8px 10px;font-size:12px;font-weight:700;border-bottom:1px solid #eee;cursor:pointer">${x.nome.toUpperCase()}</div>`).join('');
+      sug.style.display='block';
+      sug.querySelectorAll('div').forEach(div=>{ div.onclick=()=>{ inp.value=div.textContent.trim(); sug.style.display='none'; inp.focus(); }; });
+    });
+    inp.addEventListener('keydown',e=>{
+      const itens=[...sug.querySelectorAll('div')];
+      if(sug.style.display==='none'||!itens.length) return;
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault(); e.stopPropagation();
+        idx=e.key==='ArrowDown'?(idx+1)%itens.length:(idx-1+itens.length)%itens.length;
+        itens.forEach((d,i)=>{ d.style.background=i===idx?'#0f2a4a':''; d.style.color=i===idx?'#fff':''; });
+        itens[idx].scrollIntoView({block:'nearest'});
+      } else if(e.key==='Enter'){
+        e.preventDefault(); e.stopPropagation();
+        itens[idx>=0?idx:0].click();
+      }
+    });
+    sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
+    sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
+    document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
+  }
+  ligarCong('discCong1','sugDiscCong');
+  ligarCong('recCong1','sugRecCong');
+})();
+
+
+async function carregarCadastro(){
+  let cache=JSON.parse(localStorage.getItem('scorf_cadastro')||'[]');
+  if(cache.length) CADASTRO_LISTA=cache;
+  if(!navigator.onLine) return;
+  try{
+    let r=await fetch(API_CADASTRO);
+    let j=await r.json();
+    if(!Array.isArray(j)||!j.length) return;
+    CADASTRO_LISTA=j.map(x=>{
+      let k={}; Object.keys(x).forEach(ch=>k[ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,'')]=x[ch]);
+      return {
+        nome:String(k.nomecompleto||k.nome||'').trim().toUpperCase(),
+        congregacao:String(k.congregacao||k.cong||'').trim().toUpperCase(),
+        funcao:String(k.funcao||k.cargo||k.funcaoigreja||'').trim().toUpperCase()
+      };
+    }).filter(x=>x.nome);
+    if(CADASTRO_LISTA.length) localStorage.setItem('scorf_cadastro',JSON.stringify(CADASTRO_LISTA));
+  }catch(e){}
+}
+carregarCadastro();
+
+(function(){
+  function ligarCadastro(idInput,idSug,idDestino){
+    const inp=document.getElementById(idInput), sug=document.getElementById(idSug);
+    if(!inp||!sug) return;
+    let idx=-1;
+    inp.addEventListener('input',()=>{
+      const termo=(inp.value||'').trim().toUpperCase(); idx=-1;
+      if(termo.length<2){ sug.style.display='none'; return; }
+      const achados=CADASTRO_LISTA.filter(x=>x.nome.includes(termo)).slice(0,20);
+      if(!achados.length){ sug.style.display='none'; return; }
+      sug.innerHTML=achados.map((x,i)=>`<div data-i="${i}" style="padding:8px 10px;font-size:12px;font-weight:700;border-bottom:1px solid #eee;cursor:pointer">${x.nome}</div>`).join('');
+      sug.style.display='block';
+      sug.querySelectorAll('div').forEach(div=>{ div.onclick=()=>{
+        const p=achados[parseInt(div.dataset.i)];
+        inp.value=p.nome;
+        const dest=document.getElementById(idDestino);
+        if(dest) dest.value=(idDestino==='discCong1'||idDestino==='recCong1')?p.congregacao:p.funcao;
+        sug.style.display='none'; inp.focus();
+      }; });
+    });
+    inp.addEventListener('keydown',e=>{
+      const itens=[...sug.querySelectorAll('div')];
+      if(sug.style.display==='none'||!itens.length) return;
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault(); e.stopPropagation();
+        idx=e.key==='ArrowDown'?(idx+1)%itens.length:(idx-1+itens.length)%itens.length;
+        itens.forEach((d,i)=>{ d.style.background=i===idx?'#0f2a4a':''; d.style.color=i===idx?'#fff':''; });
+        itens[idx].scrollIntoView({block:'nearest'});
+      } else if(e.key==='Enter'){
+        e.preventDefault(); e.stopPropagation();
+        itens[idx>=0?idx:0].click();
+      }
+    });
+    sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
+    sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
+    document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
+  }
+  ligarCadastro('responsavel','sugResp','funcResp');
+  ligarCadastro('quemIniciou','sugQuem','funcIniciou');
+  ligarCadastro('quemCantou','sugCantou','funcCantou');
+  ligarCadastro('respAvisos','sugAvisos','funcAvisos');
+  ligarCadastro('leitura','sugLeitura','funcLeitura');
+  ligarCadastro('disc1Input','sugDisc','discCong1');
+  ligarCadastro('rec1Input','sugRec','recCong1');
+})();
