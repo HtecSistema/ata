@@ -86,10 +86,10 @@ body{padding:8px;padding-left:calc(8px + env(safe-area-inset-left));padding-righ
 .form>.f:has(>#livro){grid-column:span 5}
 .form>.f:has(>#capVers){grid-column:span 7}
 .form>.f:has(>#disc1Input){order:1}
-.form>.f:has(>#discCong1){order:2}
+.form>.f:has(#discCong1){order:2}
 .form>.f:has(>#listaDisc){order:3}
 .form>.f:has(>#rec1Input){order:4}
-.form>.f:has(>#recCong1){order:5}
+.form>.f:has(#recCong1){order:5}
 .form>.f:has(>#fechada){order:6;grid-column:span 6}
 .form>.f:has(>#alteracao){order:7;grid-column:span 6}
 .form>.f:has(>#listaRec){order:8}
