@@ -175,6 +175,36 @@ o.rec1 = listaRecArr.join(' ; ');
 return o;
 }
 
+
+function validarObrigatorios(){
+  const v = id => (document.getElementById(id)?.value || '').trim();
+  const falta = (msg, id) => { msgScorf(msg, id); return false; };
+
+  if(!v('congregacao'))  return falta('Preencha LOCAL DE REALIZAÇÃO', 'congregacao');
+  if(!v('tipo'))         return falta('Preencha TIPO REUNIÃO', 'tipo');
+  if(!v('horaIni'))      return falta('Preencha HORA INICIAL', 'horaIni');
+  if(!v('horaFim'))      return falta('Preencha HORA FINAL', 'horaFim');
+  if(!v('responsavel'))  return falta('Preencha RESPONSÁVEL PELA REUNIÃO', 'responsavel');
+  if(!v('quemIniciou'))  return falta('Preencha NOME DE QUEM INICIOU', 'quemIniciou');
+  if(!v('tempoOracao'))  return falta('Preencha TEMPO ORAÇÃO', 'tempoOracao');
+  if(!v('leitura'))      return falta('Preencha LEITURA BÍBLICA', 'leitura');
+  if(!v('livro'))        return falta('Preencha LIVRO', 'livro');
+  if(!/^\d{2,3}\.\d{2,3}-\d{2,3}$/.test(v('capVers')))
+                         return falta('Preencha CAP. VERS. - VERS. completo\nEx: 01.01-10', 'capVers');
+
+  // Quem cantou: só obriga o resto se for informado
+  if(v('quemCantou')){
+    const q = parseInt(v('qtdHino'), 10) || 0;
+    if(q < 1)            return falta('Informou QUEM CANTOU, agora informe QTD HINO', 'qtdHino');
+    const idsHinos = ['numHinos', 'numHinos2', 'numHinos3'];
+    for(let i = 0; i < q; i++){
+      if(!v(idsHinos[i]))
+        return falta('Preencha Nº HINOS' + (i ? ' ' + (i + 1) : '') + '\nQtd informada: ' + q, idsHinos[i]);
+    }
+  }
+  return true;
+}
+
 async function salvar(){
   let o=getForm();
   if(!o.congregacao){msgScorf('Preencha CONGREGAÇÃO','congregacao');return}
