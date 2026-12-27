@@ -323,11 +323,38 @@ if(recInput){ recInput.addEventListener('focus',carregarDisciplinados); recInput
 let micLiberado=false;
 async function pedirPermissaoMic(){ try{ let s=await navigator.mediaDevices.getUserMedia({audio:true}); s.getTracks().forEach(t=>t.stop()); micLiberado=true; let st=document.getElementById('statusVoz'); if(st) st.textContent='SCORF - ✅ MICROFONE LIBERADO - PODE FALAR DIRETO'; }catch(e){ let st=document.getElementById('statusVoz'); if(st) st.textContent='SCORF - ❌ CLIQUE EM PERMITIR AO ACESSAR O SITE, SENÃO ELE VAI PERGUNTAR TODA VEZ'; } }
 function norm(s){ return (s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
-async function iniciarVoz(){ let mat=(document.getElementById('matriculaVoz')?.value||'').trim(); let nome=norm(document.getElementById('nomeVoz')?.value); if(!mat){ msgScorf('DIGITE PRIMEIRO A MATRÍCULA','matriculaVoz'); return; } if(!nome){ msgScorf('DIGITE PRIMEIRO O NOME COMPLETO','nomeVoz'); return; }if(document.getElementById('chkSemVoz') && document.getElementById('chkSemVoz').checked){
-  document.getElementById('statusVoz').textContent = 'Modo digitação - sem voz. Digite a pauta.';
-  return;
-} 
-let Rec=window.SpeechRecognition || window.webkitSpeechRecognition; if(!Rec){ msgScorf('SEU CELULAR NÃO SUPORTA VOZ, DIGITE'); return; } let rec=new Rec(); rec.lang='pt-BR'; rec.interimResults=false; let st=document.getElementById('statusVoz'); if(st) st.textContent='SCORF - 🎤 OUVINDO... FALE: '+mat+' '+nome+' + O TEXTO DA ATA'; rec.start(); rec.onresult=e=>{ let falado=e.results[0][0].transcript; let faladoNorm=norm(falado); let esperado=norm(mat+' '+nome); if(!faladoNorm.startsWith(esperado)){ if(st) st.textContent='SCORF - ❌ NÃO RECONHECIDO - VOCÊ NÃO FALOU A MATRÍCULA + NOME CERTO. TENTE DE NOVO.'; return; } let texto=falado.slice(esperado.length).trim(); let pauta=document.getElementById('pauta'); pauta.value=(pauta.value ? pauta.value+' ' : '')+texto.toUpperCase(); if(st) st.textContent='SCORF - ✅ RECONHECIDO - TEXTO ADICIONADO NA PAUTA'; }; rec.onerror=()=>{ if(st) st.textContent='SCORF - ❌ ERRO NO MICROFONE, TENTE DE NOVO'; }; }
+
+let recVoz=null;
+async function iniciarVoz(){
+  if(document.getElementById('chkSemVoz')?.checked){
+    document.getElementById('statusVoz').textContent='Modo digitação - sem voz. Digite a pauta.';
+    return;
+  }
+  let st=document.getElementById('statusVoz');
+  if(recVoz){ recVoz.stop(); recVoz=null; if(st) st.textContent='SCORF - ⏹️ PAROU DE OUVIR'; return; }
+  let Rec=window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!Rec){ msgScorf('SEU CELULAR NÃO SUPORTA VOZ, DIGITE'); return; }
+  let rec=new Rec(); recVoz=rec;
+  rec.lang='pt-BR'; rec.continuous=true; rec.interimResults=true;
+  if(st) st.textContent='SCORF - 🎤 OUVINDO... FALE, CLIQUE DE NOVO PRA PARAR';
+  rec.onresult=e=>{
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal){
+        let falado=e.results[i][0].transcript.trim();
+        if(!falado) continue;
+        let pauta=document.getElementById('pauta');
+        pauta.value=(pauta.value ? pauta.value+' ' : '')+falado.toUpperCase();
+      }
+    }
+  };
+  rec.onerror=e=>{
+    if(e.error==='no-speech' || e.error==='aborted') return;
+    if(st) st.textContent='SCORF - ❌ ERRO NO MICROFONE: '+e.error;
+    recVoz=null;
+  };
+  rec.onend=()=>{ if(recVoz===rec){ try{ rec.start(); }catch(e){} } };
+  rec.start();
+}
 
 function render(){
   let pesqEl=document.getElementById('pesquisa'); if(!pesqEl) return;
@@ -794,4 +821,48 @@ carregarCadastro();
   ligarCadastro('leitura','sugLeitura','funcLeitura');
   ligarCadastro('disc1Input','sugDisc','discCong1');
   ligarCadastro('rec1Input','sugRec','recCong1');
+})();
+// DOIS TOQUES PRA CONFIRMAR NA LISTA - 1º marca, 2º preenche
+(function(){
+  let marcado = null;
+
+  function ehItemLista(el){
+    if(!el || el.tagName !== 'DIV') return false;
+    const pai = el.parentElement;
+    return pai && pai.id && pai.id.startsWith('sug');
+  }
+
+  function limparMarca(){
+    if(marcado){
+      marcado.style.background = '';
+      marcado.style.color = '';
+      marcado = null;
+    }
+  }
+
+  function tratar(e){
+    const div = e.target.closest('div');
+    if(!ehItemLista(div)) return;
+
+    // 2º toque no mesmo item: libera, o código original preenche
+    if(marcado === div){
+      limparMarca();
+      return;
+    }
+
+    // 1º toque: só marca, não preenche
+    e.preventDefault();
+    e.stopPropagation();
+    limparMarca();
+    marcado = div;
+    div.style.background = '#0f2a4a';
+    div.style.color = '#fff';
+  }
+
+  // capture = roda antes dos touchstart/mousedown que já existem nas listas
+  document.addEventListener('touchstart', tratar, {capture:true, passive:false});
+  document.addEventListener('mousedown', tratar, {capture:true});
+
+  // digitou de novo ou clicou fora, desmarca
+  document.addEventListener('input', limparMarca, true);
 })();
