@@ -361,8 +361,8 @@ body{
   box-shadow:0 12px 28px rgba(15,42,74,.28);
 }
 
-.card::before{ z-index:0; }
-.card > *{ position:relative; z-index:1; }
+.card{ isolation:isolate; }
+.card::before{ z-index:-1; }
 .btns-lateral{ background:transparent !important; }
 /* FIXO DE VERDADE NO CELULAR: TODAS AS ABAS */
 @media(max-width:700px){
