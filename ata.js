@@ -82,7 +82,18 @@ function fecharMsgScorf(){
   }
 }
 function gerarNumAta(){ let d=new Date(); let p=n=>String(n).padStart(2,'0'); return ""+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds()); }
-function novoNumAta(){ let e=document.getElementById('numAta'); if(e) e.value=gerarNumAta(); }
+
+function novoNumAta(){
+  let e=document.getElementById('numAta');
+  if(e) e.value=gerarNumAta();
+  let d=document.getElementById('dataAta');
+  if(d){
+    let hoje=new Date(), p=n=>String(n).padStart(2,'0');
+    d.value=p(hoje.getDate())+'/'+p(hoje.getMonth()+1)+'/'+hoje.getFullYear();
+    d.disabled=true;
+  }
+}
+
 function salvarPendentes(){ localStorage.setItem('scorf_pendentes', JSON.stringify(pendentes)); }
 
 function criarAviso(){
@@ -246,6 +257,7 @@ function limpar(){
     let el=document.getElementById(id); if(el) el.value='';
   });
   let p=document.getElementById('presidente'); if(p) p.value='PR ELIEZER MIRANDA BARBOSA';
+  let f=document.getElementById('fechada'); if(f) f.value='EM ABERTO';
   listaDiscArr=[]; listaRecArr=[]; renderDisc(); renderRec(); novoNumAta(); editIndex=-1; editOrigem='';
   // Atualiza hinos pra congelar os 3 de novo e limpar a leitura
   if(typeof atualizarHinos==='function') atualizarHinos();
