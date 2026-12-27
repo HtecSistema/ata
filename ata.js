@@ -368,10 +368,6 @@ function norm(s){ return (s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replac
 
 let recVoz=null;
 async function iniciarVoz(){
-  if(document.getElementById('chkSemVoz')?.checked){
-    document.getElementById('statusVoz').textContent='Modo digitação - sem voz. Digite a pauta.';
-    return;
-  }
   let st=document.getElementById('statusVoz');
   if(recVoz){ recVoz.stop(); recVoz=null; if(st) st.textContent='SCORF - ⏹️ PAROU DE OUVIR'; return; }
   let Rec=window.SpeechRecognition || window.webkitSpeechRecognition;
