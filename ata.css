@@ -286,3 +286,22 @@ body{padding:8px;padding-left:calc(8px + env(safe-area-inset-left));padding-righ
 #tab th:nth-child(6), #tab td:nth-child(6){
   min-width:245px;
 }
+
+/* FIXAR TOPO + BOTÕES */
+.top{
+  position:sticky;
+  top:8px;
+  z-index:1000;
+}
+.btns-lateral{
+  top:96px !important;
+}
+@media(max-width:700px){
+  .btns-lateral{
+    position:sticky !important;
+    top:92px !important;
+    z-index:999;
+    background:#eef1f5;
+    padding:6px 0;
+  }
+}
