@@ -219,3 +219,70 @@ body{padding:8px;padding-left:calc(8px + env(safe-area-inset-left));padding-righ
     line-height:1.35;
   }
 }
+
+/* BOTÕES LATERAIS LEVES */
+.btns-lateral button{
+  height:48px !important;
+  border-radius:14px !important;
+  font-size:15px !important;
+  font-weight:900 !important;
+  letter-spacing:.5px;
+  border:1px solid transparent !important;
+  box-shadow:0 4px 14px rgba(15,42,74,.08) !important;
+  transition:transform .1s, filter .15s;
+}
+.btns-lateral button:active{transform:scale(.96)}
+.btns-lateral button:disabled{opacity:.45;filter:grayscale(.7);box-shadow:none !important}
+
+#btnSalvar{  background:#e7f6ec !important; color:#15803d !important; border-color:#bbe6c8 !important; }
+#btnLimpar{  background:#fdecec !important; color:#b91c1c !important; border-color:#f5c2c2 !important; }
+#btnAta{     background:#e6f4f2 !important; color:#0f766e !important; border-color:#b5e0d9 !important; }
+#btnPesquisa{background:#f1ebfd !important; color:#7c3aed !important; border-color:#d9c8fa !important; }
+#btnPdf{     background:#fdf1e7 !important; color:#c2410c !important; border-color:#f6d3b3 !important; }
+
+/* BOTÕES 3D AO TOCAR */
+.btns-lateral button{
+  box-shadow:0 5px 0 rgba(15,42,74,.18), 0 10px 18px rgba(15,42,74,.12) !important;
+  transform:translateY(0);
+  transition:transform .07s, box-shadow .07s;
+  -webkit-tap-highlight-color:transparent;
+}
+.btns-lateral button:active{
+  transform:translateY(4px) !important;
+  box-shadow:0 1px 0 rgba(15,42,74,.18), 0 3px 8px rgba(15,42,74,.10) !important;
+}
+#btnSalvar{  box-shadow:0 5px 0 #a9dcbb, 0 10px 18px rgba(21,128,61,.15) !important; }
+#btnLimpar{  box-shadow:0 5px 0 #f0b4b4, 0 10px 18px rgba(185,28,28,.15) !important; }
+#btnAta{     box-shadow:0 5px 0 #9fd3ca, 0 10px 18px rgba(15,118,110,.15) !important; }
+#btnPesquisa{box-shadow:0 5px 0 #cbb3f5, 0 10px 18px rgba(124,58,237,.15) !important; }
+#btnPdf{     box-shadow:0 5px 0 #f2c69c, 0 10px 18px rgba(194,65,12,.15) !important; }
+.btns-lateral button:disabled{
+  transform:none !important;
+  box-shadow:0 2px 0 rgba(15,42,74,.12) !important;
+}
+
+/* PESQUISA: OCULTAR AMARELOS + PAUTA */
+#tab th:nth-child(5),  #tab td:nth-child(5),
+#tab th:nth-child(7),  #tab td:nth-child(7),
+#tab th:nth-child(n+10):nth-child(-n+32),
+#tab td:nth-child(n+10):nth-child(-n+32),
+#tab th:nth-child(n+34),
+#tab td:nth-child(n+34){
+  display:none !important;
+}
+/* PESQUISA: VISÍVEIS NO TAMANHO ORIGINAL */
+#tab{
+  width:max-content !important;
+  min-width:0 !important;
+}
+#tab th,#tab td{
+  white-space:nowrap;
+}
+
+/* PESQUISA: CONGREGAÇÃO E TIPO MAIS LARGAS */
+#tab th:nth-child(4), #tab td:nth-child(4){
+  min-width:255px;
+}
+#tab th:nth-child(6), #tab td:nth-child(6){
+  min-width:245px;
+}
