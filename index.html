@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>SCORF</title>
+<title>ATA</title>
 <link rel="stylesheet" href="ata.css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f2a4a">
@@ -12,13 +12,13 @@
 
 <div id="msgScorf" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99999;align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:14px;width:100%;max-width:360px;overflow:hidden;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)">
-    <div style="background:#0f2a4a;color:#fff;padding:14px;font-size:18px;font-weight:900;letter-spacing:2px">SCORF</div>
+    <div style="background:#0f2a4a;color:#fff;padding:14px;font-size:14px;font-weight:500;letter-spacing:2px">Registro de Ata</div>
     <div id="msgScorfTexto" style="padding:20px 16px;font-size:15px;font-weight:800;color:#111827;white-space:pre-line"></div>
     <button onclick="fecharMsgScorf()" style="background:#0f2a4a;width:calc(100% - 32px);margin:0 16px 16px;height:46px;border:none;border-radius:10px;color:#fff;font-weight:800;font-size:14px">OK</button>
   </div>
 </div>
 
-<header class="top"><div><b>SCORF</b><span>Sistema de controle • Atas</span></div><span id="total">0 Registros</span></header>
+<header class="top"><div><b>Registro de Ata</b><span>ADMIP360 • Atas</span></div><span id="total">0 Registros</span></header>
 <div id="avisoSync" style="display:none"><span id="avisoSyncTexto"></span><button id="btnSync" onclick="sincronizar()">Sincronizar agora</button><button id="btnFecharSync" onclick="document.getElementById('avisoSync').style.display='none'">X</button></div>
 <div id="avisoOffline" style="display:none">Offline - Salvando no celular, vai sincronizar quando voltar a internet</div>
 
@@ -46,8 +46,9 @@
     </section>
     <section>
       <div class="form">
-        <div class="f w5" style="position:relative"><label>Responsável Pela Reunião</label><input id="responsavel" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugResp" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
-        <div class="f w5" style="position:relative"><label>Nome de Quem Iniciou</label><input id="quemIniciou" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugQuem" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
+        <div class="f w4" style="position:relative"><label>Responsável Pela Reunião</label><input id="responsavel" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugResp" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
+        <div class="f w2"><label>Oração Joelhos?</label><select id="oracaoJoelhos"><option value="">Selecione</option><option>SIM</option><option>NÃO</option></select></div>
+        <div class="f w4" style="position:relative"><label>Responsavel Oração de Joelhos</label><input id="quemIniciou" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugQuem" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
         <div class="f w2"><label>Tempo Oração</label><input id="tempoOracao" placeholder="Ex: 10 min"></div>
       </div>
       <datalist id="listaMembros"></datalist>
@@ -56,37 +57,37 @@
 <div class="form" style="grid-template-columns:5.3fr 1.75fr 1.75fr 1.75fr 1.75fr">
   <div class="f" style="position:relative"><label>Quem Cantou Hino Harpa</label><input id="quemCantou" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugCantou" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
   <div class="f"><label>Qtd Hino</label><input id="qtdHino" inputmode="numeric"></div>
-  <div class="f"><label>Nº Hinos</label><input id="numHinos" inputmode="numeric" placeholder="Ex: 101" disabled></div>
-  <div class="f"><label>Nº Hinos 2</label><input id="numHinos2" inputmode="numeric" placeholder="Ex: 200" disabled></div>
-  <div class="f"><label>Nº Hinos 3</label><input id="numHinos3" inputmode="numeric" placeholder="Ex: 300" disabled></div>
+  <div class="f"><label>Hinos 1</label><input id="numHinos" inputmode="numeric" placeholder="Ex: 101" disabled></div>
+  <div class="f"><label>Hinos 2</label><input id="numHinos2" inputmode="numeric" placeholder="Ex: 200" disabled></div>
+  <div class="f"><label>Hinos 3</label><input id="numHinos3" inputmode="numeric" placeholder="Ex: 300" disabled></div>
 </div>
 <div class="form" style="margin-top:1px;grid-template-columns:3.5fr 3fr 1.5fr 1fr">
 <div class="f" style="position:relative"><label>Responsável Avisos</label><input id="respAvisos" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugAvisos" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
 <div class="f" style="position:relative"><label>Leitura Bíblica</label><input id="leitura" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><div id="sugLeitura" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
-<div class="f" style="position:relative"><label>Livro</label><input id="livro" placeholder="Digite o livro" autocomplete="off" enterkeyhint="go"><div id="sugLivro" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
+<div class="f" style="position:relative"><label>Livro Biblico</label><input id="livro" placeholder="Digite o livro" autocomplete="off" enterkeyhint="go"><div id="sugLivro" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div></div>
 <div class="f"><label>Cap. Vers. - Vers.</label><input id="capVers" placeholder="00.00-00" autocomplete="off" inputmode="numeric"><input type="hidden" id="capitulo"><input type="hidden" id="versA"><input type="hidden" id="versAte"></div>
 </div>
 </section>
 <section>
       <h2 class="sec" style="margin-top:20px">Disciplina / Reconciliação</h2>
       <div class="form">
-        <div class="f w5" style="position:relative"><label>Disciplina 1</label>
+        <div class="f w5" style="position:relative"><label>Nome do Disciplinado</label>
           <input id="disc1Input" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go">
           <input type="hidden" id="disc1">
           <div id="sugDisc" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div>
         </div>
-        <div class="f w5" style="position:relative"><label>Disc Cong 1 - Digite E Aperte +</label>
+        <div class="f w5" style="position:relative"><label>Congregaçao Disciplinado</label>
           <div style="display:flex;gap:6px"><input id="discCong1" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go"><button type="button" onclick="addDisc()" style="width:46px;flex-shrink:0;background:#0f2a4a">+</button></div>
           <div id="sugDiscCong" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:calc(100% - 52px)"></div>
         </div>
 <div class="f w2"><label>Fechada</label><select id="fechada"><option selected>EM ABERTO</option><option>FECHADA</option></select></div>
         <div class="f w12"><div id="listaDisc"></div></div>
-        <div class="f w5" style="position:relative"><label>Reconciliação 1 - Só Quem Já Foi Disciplinado</label>
+        <div class="f w5" style="position:relative"><label>Nome de Reconciliado - Só quem já joi Disciplinado</label>
           <input id="rec1Input" placeholder="Digite para pesquisar..." autocomplete="off" enterkeyhint="go">
           <input type="hidden" id="rec1">
           <div id="sugRec" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:100%"></div>
         </div>
-        <div class="f w5" style="position:relative"><label>Rec Cong 1 - Automático - Aperte +</label>
+        <div class="f w5" style="position:relative"><label>Congregaçao Reconciliado</label>
           <div style="display:flex;gap:6px"><input id="recCong1" placeholder="Vem da disciplina ou digite" autocomplete="off" enterkeyhint="go"><button type="button" onclick="addRec()" style="width:46px;flex-shrink:0;background:#16a34a">+</button></div>
           <div id="sugRecCong" style="display:none;position:absolute;left:0;top:100%;background:#fff;border:1px solid #d1d5db;border-radius:9px;max-height:200px;overflow:auto;z-index:999;width:calc(100% - 52px)"></div>
         </div>
@@ -126,7 +127,7 @@
   <div class="foot"><span>Mostrando até 20 por página • Use ↑ ↓ na tabela</span><span id="contador"></span></div>
   <div class="wrap">
     <table id="tab">
-<thead><tr><th><input type="checkbox" id="chkTodos" onclick="marcarTodos(this.checked)"></th><th>Nº ata</th><th>Data ata</th><th>Congregação</th><th>Endereço cong.</th><th>Tipo reunião</th><th>Pauta</th><th>Hora inicial</th><th>Hora final</th><th>Usuário</th><th>Pr presidente</th><th>Responsável</th><th>Função</th><th>Quem iniciou</th><th>Função</th><th>Tempo oração</th><th>Quem cantou</th><th>Função</th><th>Qtd hino</th><th>Nº hinos</th><th>Leitura</th><th>Função</th><th>Livro</th><th>Capítulo</th><th>Vers. a</th><th>Vers. até</th><th>Resp. avisos</th><th>Função</th><th>Disciplina 1</th><th>Disc cong 1</th><th>Reconc. 1</th><th>Rec cong 1</th><th>Fechada</th><th>Alteração</th><th>Matrícula voz</th><th>Nome voz</th></tr></thead>
+<thead><tr><th><input type="checkbox" id="chkTodos" onclick="marcarTodos(this.checked)"></th><th>Nº ata</th><th>Data ata</th><th>Congregação</th><th>Endereço cong.</th><th>Tipo reunião</th><th>Pauta</th><th>Hora inicial</th><th>Hora final</th><th>Usuário</th><th>Pr presidente</th><th>Responsável</th><th>Função</th><th>Quem iniciou</th><th>Função</th><th>Tempo oração</th><th>Quem cantou</th><th>Função</th><th>Qtd hino</th><th>Nº hinos</th><th>Leitura</th><th>Função</th><th>Livro</th><th>Capítulo</th><th>Vers. a</th><th>Vers. até</th><th>Resp. avisos</th><th>Função</th><th>Disciplina 1</th><th>Disc cong 1</th><th>Reconc. 1</th><th>Rec cong 1</th><th>Fechada</th><th>Alteração</th><th>Matrícula voz</th><th>Nome voz</th><th>Oração joelhos</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table>
   </div>
