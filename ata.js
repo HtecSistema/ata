@@ -133,6 +133,25 @@ async function carregarDaPlanilha(){
     }
   }catch(e){}
 }
+
+async function atualizarComBarra(){
+  const barra=document.getElementById('barraAtualizar');
+  const fill=document.getElementById('barraAtualizarFill');
+  const txt=document.getElementById('barraAtualizarTxt');
+  barra.style.display='block';
+  let p=0;
+  fill.style.width='0%'; txt.textContent='0%';
+  const timer=setInterval(()=>{
+    if(p<90) p+=Math.ceil(Math.random()*10);
+    if(p>90) p=90;
+    fill.style.width=p+'%'; txt.textContent=p+'%';
+  },200);
+  await carregarDaPlanilha();
+  clearInterval(timer);
+  fill.style.width='100%'; txt.textContent='100%';
+  setTimeout(()=>{ barra.style.display='none'; },600);
+}
+
 async function sincronizar(){
   if(!navigator.onLine){ msgScorf('VOCÊ AINDA ESTÁ OFFLINE'); return; }
   if(pendentes.length===0){ msgScorf('NADA PARA SINCRONIZAR'); esconderAvisoSync(); return; }
