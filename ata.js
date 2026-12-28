@@ -800,10 +800,9 @@ function dataParaInput(v){ return fmtData(v); }
   ligarCong('recCong1','sugRecCong');
 })();
 
-
 async function carregarCadastro(){
   let cache=JSON.parse(localStorage.getItem('scorf_cadastro')||'[]');
-  if(cache.length) CADASTRO_LISTA=cache;
+  if(cache.length && typeof cache[0].funcao==='string') CADASTRO_LISTA=cache;
   if(!navigator.onLine) return;
   try{
     let r=await fetch(API_CADASTRO);
@@ -811,23 +810,22 @@ async function carregarCadastro(){
     if(!Array.isArray(j)||!j.length) return;
     CADASTRO_LISTA=j.map(x=>{
       let k={}; Object.keys(x).forEach(ch=>k[ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,'')]=x[ch]);
-            const txt = ch => String(k[ch]||'').trim().toUpperCase();
-      const chaveAA = Object.keys(k).find(ch => ch.startsWith('funcaodepart'));
-      const chaveAB = Object.keys(k).find(ch => ch.startsWith('outrasfunc'));
-      const x  = txt('qfuncao');
-      const y  = txt('qfuncaocg');
-      const aa = chaveAA ? txt(chaveAA).normalize('NFD').replace(/[\u0300-\u036f]/g,'') : '';
-      const ab = chaveAB ? txt(chaveAB) : '';
+      const txt = ch => String(k[ch]||'').trim().toUpperCase();
+      const fx = txt('funcaoeclesiastica');
+      const fy = txt('funcaocongregacao');
+      const aa = txt('funcaodepartamento').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      const ab = txt('outrasfuncoes');
       return {
         nome:String(k.nomecompleto||k.nome||'').trim().toUpperCase(),
         congregacao:String(k.congregacao||k.cong||'').trim().toUpperCase(),
-        funcao: x || y || (aa==='LIDER' ? 'LIDER' : '') || ab || 'COMPLETAR O CADASTRO DA PESSOA'
+        funcao: fx || fy || (aa==='LIDER' ? 'Lider' : '') || ab || 'COMPLETAR O CADASTRO DA PESSOA'
       };
     }).filter(x=>x.nome);
     if(CADASTRO_LISTA.length) localStorage.setItem('scorf_cadastro',JSON.stringify(CADASTRO_LISTA));
   }catch(e){}
 }
 carregarCadastro();
+
 
 (function(){
   function ligarCadastro(idInput,idSug,idDestino){
