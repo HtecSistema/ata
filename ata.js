@@ -1300,3 +1300,133 @@ carregarCadastro();
     campo.dispatchEvent(new Event('input',{bubbles:true}));
   };
 })();
+
+// CLICAR NA LISTA SOBE PROS CAMPOS, + SUBSTITUI O SELECIONADO
+let selDisc=-1, selRec=-1;
+
+(function(){
+  const editarAntes=editarPorNumAta;
+  editarPorNumAta=function(numAta,origem){
+    editarAntes(numAta,origem);
+    selDisc=-1; selRec=-1;
+    ['disc1Input','discCong1','rec1Input','recCong1']
+      .forEach(id=>document.getElementById(id).value='');
+  };
+})();
+
+function subirDisc(i){
+  selDisc=i;
+  const partes=(listaDiscArr[i]||'').split(' - ');
+  document.getElementById('disc1Input').value=partes[0]||'';
+  document.getElementById('discCong1').value=partes.slice(1).join(' - ');
+  document.getElementById('disc1Input').focus();
+}
+function subirRec(i){
+  selRec=i;
+  const partes=(listaRecArr[i]||'').split(' - ');
+  document.getElementById('rec1Input').value=partes[0]||'';
+  document.getElementById('recCong1').value=partes.slice(1).join(' - ');
+  document.getElementById('rec1Input').focus();
+}
+
+renderDisc=function(){
+  const el=document.getElementById('listaDisc'); if(!el) return;
+  el.innerHTML=listaDiscArr.map((n,i)=>{
+    const p=n.split(' - ');
+    return `<div class="disc-linha" onclick="subirDisc(${i})" style="cursor:pointer"><span class="disc-nome">${p[0]}</span><span class="disc-cong">${p.slice(1).join(' - ')}</span><button onclick="event.stopPropagation();delDisc(${i})">X</button></div>`;
+  }).join('');
+  const h=document.getElementById('disc1'); if(h) h.value=listaDiscArr.join(' ; ');
+};
+renderRec=function(){
+  const el=document.getElementById('listaRec'); if(!el) return;
+  el.innerHTML=listaRecArr.map((n,i)=>{
+    const p=n.split(' - ');
+    return `<div class="disc-linha" onclick="subirRec(${i})" style="cursor:pointer"><span class="disc-nome">${p[0]}</span><span class="disc-cong">${p.slice(1).join(' - ')}</span><button onclick="event.stopPropagation();delRec(${i})">X</button></div>`;
+  }).join('');
+  const h=document.getElementById('rec1'); if(h) h.value=listaRecArr.join(' ; ');
+};
+
+// + COM ITEM SELECIONADO SUBSTITUI, SEM SELECIONADO ADICIONA
+(function(){
+  const addDiscAntes=addDisc;
+  addDisc=function(){
+    if(selDisc<0) return addDiscAntes();
+    const nome=document.getElementById('disc1Input').value.trim().toUpperCase();
+    const cong=document.getElementById('discCong1').value.trim().toUpperCase();
+    if(!nome){ msgScorf('Digite o nome do disciplinado','disc1Input'); return; }
+    listaDiscArr[selDisc]=cong ? nome+' - '+cong : nome;
+    selDisc=-1;
+    document.getElementById('disc1Input').value='';
+    document.getElementById('discCong1').value='';
+    renderDisc(); carregarDisciplinados();
+  };
+
+  const addRecAntes=addRec;
+  addRec=function(){
+    if(selRec<0) return addRecAntes();
+    const nome=document.getElementById('rec1Input').value.trim().toUpperCase().split(' - ')[0];
+    const cong=document.getElementById('recCong1').value.trim().toUpperCase();
+    if(!nome) return;
+    listaRecArr[selRec]=cong ? nome+' - '+cong : nome;
+    selRec=-1;
+    document.getElementById('rec1Input').value='';
+    document.getElementById('recCong1').value='';
+    renderRec();
+  };
+
+  const delDiscAntes=delDisc;
+  delDisc=function(i){ selDisc=-1; delDiscAntes(i); };
+  const delRecAntes=delRec;
+  delRec=function(i){ selRec=-1; delRecAntes(i); };
+})();
+
+// SALVAR COM ITEM SELECIONADO SUBSTITUI TAMBÉM, NÃO DUPLICA
+(function(){
+  const getFormAntes=getForm;
+  getForm=function(){
+    const o=getFormAntes();
+
+    const nomeD=(document.getElementById('disc1Input')?.value||'').trim().toUpperCase();
+    const congD=(document.getElementById('discCong1')?.value||'').trim().toUpperCase();
+    const todosD=[...listaDiscArr];
+    if(nomeD){
+      const junto=congD ? nomeD+' - '+congD : nomeD;
+      if(selDisc>=0) todosD[selDisc]=junto;
+      else if(!todosD.includes(junto)) todosD.push(junto);
+    }
+    o.disc1=todosD.join(' ; ');
+    o.discCong1=todosD.map(x=>x.includes(' - ') ? x.split(' - ').slice(1).join(' - ') : '').filter(Boolean).join(' ; ');
+
+    const nomeR=(document.getElementById('rec1Input')?.value||'').trim().toUpperCase();
+    const congR=(document.getElementById('recCong1')?.value||'').trim().toUpperCase();
+    const todosR=[...listaRecArr];
+    if(nomeR){
+      const junto=congR ? nomeR+' - '+congR : nomeR;
+      if(selRec>=0) todosR[selRec]=junto;
+      else if(!todosR.includes(junto)) todosR.push(junto);
+    }
+    o.rec1=todosR.join(' ; ');
+    o.recCong1=todosR.map(x=>x.includes(' - ') ? x.split(' - ').slice(1).join(' - ') : '').filter(Boolean).join(' ; ');
+
+    return o;
+  };
+})();
+
+// MÃOZINHA E DESTAQUE AO PASSAR NAS LISTAS E NA TABELA
+(function(){
+  const estilo=document.createElement('style');
+  estilo.textContent=`
+    div[id^="sug"] > div,
+    .disc-linha,
+    #tbody tr{
+      cursor:pointer;
+    }
+    div[id^="sug"] > div:hover,
+    .disc-linha:hover,
+    #tbody tr:hover{
+      background:#dbeafe !important;
+      color:#0f2a4a !important;
+    }
+  `;
+  document.head.appendChild(estilo);
+})();
