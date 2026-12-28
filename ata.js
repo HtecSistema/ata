@@ -1,7 +1,7 @@
 let dados=JSON.parse(localStorage.getItem('scorf')||'[]');
 let pendentes=JSON.parse(localStorage.getItem('scorf_pendentes')||'[]');
 let editIndex=-1, editOrigem='', selRow=0;
-const ids=["numAta","dataAta","congregacao","endCong","tipo","pauta","horaIni","horaFim","usuario","presidente","responsavel","funcResp","quemIniciou","funcIniciou","tempoOracao","quemCantou","funcCantou","qtdHino","numHinos","leitura","funcLeitura","livro","capitulo","versA","versAte","respAvisos","funcAvisos","disc1","discCong1","rec1","recCong1","fechada","alteracao","matriculaVoz","nomeVoz"];
+const ids=["numAta","dataAta","congregacao","endCong","tipo","pauta","horaIni","horaFim","usuario","presidente","responsavel","funcResp","quemIniciou","funcIniciou","tempoOracao","quemCantou","funcCantou","qtdHino","numHinos","leitura","funcLeitura","livro","capitulo","versA","versAte","respAvisos","funcAvisos","disc1","discCong1","rec1","recCong1","fechada","alteracao","matriculaVoz","nomeVoz","oracaoJoelhos"];
 const API_ATAS = 'https://script.google.com/macros/s/AKfycbx1LmuCxotQM3ePfHKDHm60fByhm5CZi3-7d8qyJAV1Xysvj8KCNxeKpBSHAXoTPHLzVA/exec';
 const API_IGREJAS = 'https://script.google.com/macros/s/AKfycbycTnPctym3hLXZmsG-M-pgl_ZXNxqmY70GBXlSB9AytjVMVJP4jRZH6jYUx8OcnYiBuQ/exec';
 // 1 A 5 + DISCIPLINA E RECONCILIACAO - BUSCA NO CADASTRO
@@ -69,7 +69,7 @@ function msgScorf(texto, campo){
   let m=document.getElementById('msgScorf');
   let t=document.getElementById('msgScorfTexto');
   if(!m||!t){ alert(texto); return; }
-  t.textContent=texto;
+  t.textContent=texto.toLowerCase().replace(/(^|\n)(\p{L})/gu,(m,p,l)=>p+l.toUpperCase());
   m.style.display='flex';
 }
 function fecharMsgScorf(){
@@ -195,9 +195,16 @@ function validarObrigatorios(){
   if(!v('tipo'))         return falta('Preencha TIPO REUNIÃO', 'tipo');
   if(!v('horaIni'))      return falta('Preencha HORA INICIAL', 'horaIni');
   if(!v('horaFim'))      return falta('Preencha HORA FINAL', 'horaFim');
+  const min = h => { const p = h.split(':'); return (+p[0]) * 60 + (+p[1]); };
+  if(min(v('horaFim')) <= min(v('horaIni')))
+                         return falta('HORA FINAL tem que ser maior que a HORA INICIAL', 'horaFim');
   if(!v('responsavel'))  return falta('Preencha RESPONSÁVEL PELA REUNIÃO', 'responsavel');
-  if(!v('quemIniciou'))  return falta('Preencha NOME DE QUEM INICIOU', 'quemIniciou');
-  if(!v('tempoOracao'))  return falta('Preencha TEMPO ORAÇÃO', 'tempoOracao');
+  if(!v('oracaoJoelhos')) return falta('Informe ORAÇÃO JOELHOS: SIM ou NÃO', 'oracaoJoelhos');
+  if(v('oracaoJoelhos')==='SIM' && !v('quemIniciou'))
+                         return falta('Teve oração de joelhos, pois informe o RESPONSAVEL ORAÇÃO DE JOELHOS', 'quemIniciou');
+  if(v('oracaoJoelhos')==='SIM' && !v('tempoOracao'))
+                         return falta('Teve oração, informe TEMPO ORAÇÃO', 'tempoOracao');
+  if(!v('respAvisos'))   return falta('Preencha RESPONSÁVEL AVISOS', 'respAvisos');
   if(!v('leitura'))      return falta('Preencha LEITURA BÍBLICA', 'leitura');
   if(!v('livro'))        return falta('Preencha LIVRO', 'livro');
   if(!/^\d{2,3}\.\d{2,3}-\d{2,3}$/.test(v('capVers')))
@@ -218,7 +225,7 @@ function validarObrigatorios(){
 
 async function salvar(){
   let o=getForm();
-  if(!o.congregacao){msgScorf('Preencha CONGREGAÇÃO','congregacao');return}
+  if(!validarObrigatorios()) return false;
   if(navigator.onLine){
     try{
       await enviarParaApi(o);
@@ -226,8 +233,8 @@ async function salvar(){
       if(editOrigem==='pendente') salvarPendentes();
       editIndex=-1; editOrigem='';
       limpar(); render(); atualizarAvisoPendentes();
-      msgScorf('SALVO NA PLANILHA ✅');
-      await carregarDaPlanilha();
+      msgScorf('Ata Registrada ✅');
+      carregarDaPlanilha();
       return;
     }catch(e){
       let idx=pendentes.findIndex(p=>p.numAta===o.numAta);
@@ -401,9 +408,9 @@ function render(){
   let lista=todos.filter(d=>ids.map(id=>d[id]||'').join(' ').toUpperCase().includes(q)).slice(0,20);
   document.getElementById('tbody').innerHTML=lista.map((d,i)=>{
 
-let vals=[d.numAta,fmtData(d.dataAta),d.congregacao,d.endCong,d.tipo,d.pauta,d.horaIni,d.horaFim,d.usuario,d.presidente,d.responsavel,d.funcResp,d.quemIniciou,d.funcIniciou,d.tempoOracao,d.quemCantou,d.funcCantou,d.qtdHino,d.numHinos,d.leitura,d.funcLeitura,d.livro,d.capitulo,d.versA,d.versAte,d.respAvisos,d.funcAvisos,d.disc1,d.discCong1,d.rec1,d.recCong1,d.fechada,d.alteracao,d.matriculaVoz,d.nomeVoz];
+let vals=[d.numAta,fmtData(d.dataAta),d.congregacao,d.endCong,d.tipo,d.pauta,d.horaIni,d.horaFim,d.usuario,d.presidente,d.responsavel,d.funcResp,d.quemIniciou,d.funcIniciou,d.tempoOracao,d.quemCantou,d.funcCantou,d.qtdHino,d.numHinos,d.leitura,d.funcLeitura,d.livro,d.capitulo,d.versA,d.versAte,d.respAvisos,d.funcAvisos,d.disc1,d.discCong1,d.rec1,d.recCong1,d.fechada,d.alteracao,d.matriculaVoz,d.nomeVoz,d.oracaoJoelhos];
       let chave = "'" + String(d.numAta).replace(/'/g,"") + "','" + d._origem + "'";return `<tr tabindex="0" onclick="selecionar(this,${i})" ondblclick="editarPorNumAta(${chave})"><td><input type="checkbox"></td>${vals.map(v=>`<td>${v||''}</td>`).join('')}</tr>`
-  }).join('')||'<tr><td colspan="36" style="text-align:center;padding:20px">NENHUM REGISTRO</td></tr>';
+  }).join('')||'<tr><td colspan="37" style="text-align:center;padding:20px">NENHUM REGISTRO</td></tr>';
   document.getElementById('total').textContent=todos.length+' REGISTROS';
   document.getElementById('contador').textContent=lista.length+' / '+todos.length;
 }
@@ -444,7 +451,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowUp'){ e.preventDefault(); selRow=Math.max(selRow-1,0); rows[selRow].focus(); selecionar(rows[selRow],selRow); }
   else if(e.key==='Enter' && foco.closest('#tbody')){ e.preventDefault(); rows[selRow]?.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); }
 });
-function trocarAba(qual){ let cadastro=document.getElementById('abaCadastro'); let ata=document.getElementById('abaAta'); let pesquisa=document.getElementById('abaPesquisa'); let btnSalvar=document.getElementById('btnSalvar'); let btnLimpar=document.getElementById('btnLimpar'); let btnNovo=document.getElementById('btnNovo'); let btnAta=document.getElementById('btnAta'); let btnPesquisa=document.getElementById('btnPesquisa'); if(cadastro) cadastro.style.display=qual==='cadastro'?'flex':'none'; if(ata) ata.style.display=qual==='ata'?'block':'none'; if(pesquisa) pesquisa.style.display=qual==='pesquisa'?'block':'none'; let travado=qual!=='cadastro'; if(btnSalvar) btnSalvar.disabled=travado; if(btnLimpar) btnLimpar.disabled=travado; if(btnNovo) btnNovo.disabled=travado; if(btnAta){ if(qual==='ata'){ btnAta.textContent='Voltar'; btnAta.onclick=()=>trocarAba('cadastro'); } else{ btnAta.textContent='Pauta'; btnAta.onclick=()=>trocarAba('ata'); } } if(btnPesquisa){ if(qual==='pesquisa'){ btnPesquisa.textContent='Voltar'; btnPesquisa.onclick=()=>trocarAba('cadastro'); } else{ btnPesquisa.textContent='Pesquisa'; btnPesquisa.onclick=()=>trocarAba('pesquisa'); } } if(qual==='pesquisa'){ render(); let p=document.getElementById('pesquisa'); if(p) p.focus(); } if(qual==='ata'){ let p=document.getElementById('pauta'); if(p) p.focus(); } window.scrollTo({top:0,behavior:'smooth'}); }
+function trocarAba(qual){ let cadastro=document.getElementById('abaCadastro'); let ata=document.getElementById('abaAta'); let pesquisa=document.getElementById('abaPesquisa'); let btnSalvar=document.getElementById('btnSalvar'); let btnLimpar=document.getElementById('btnLimpar'); let btnNovo=document.getElementById('btnNovo'); let btnAta=document.getElementById('btnAta'); let btnPesquisa=document.getElementById('btnPesquisa'); if(cadastro) cadastro.style.display=qual==='cadastro'?'flex':'none'; if(ata) ata.style.display=qual==='ata'?'block':'none'; if(pesquisa) pesquisa.style.display=qual==='pesquisa'?'block':'none'; let travado=qual==='pesquisa'; if(btnSalvar) btnSalvar.disabled=travado; if(btnLimpar) btnLimpar.disabled=travado; if(btnNovo) btnNovo.disabled=travado; if(btnAta){ if(qual==='ata'){ btnAta.textContent='Voltar'; btnAta.onclick=()=>trocarAba('cadastro'); } else{ btnAta.textContent='Pauta'; btnAta.onclick=()=>trocarAba('ata'); } } if(btnPesquisa){ if(qual==='pesquisa'){ btnPesquisa.textContent='Voltar'; btnPesquisa.onclick=()=>trocarAba('cadastro'); } else{ btnPesquisa.textContent='Pesquisa'; btnPesquisa.onclick=()=>trocarAba('pesquisa'); } } if(qual==='pesquisa'){ render(); let p=document.getElementById('pesquisa'); if(p) p.focus(); } if(qual==='ata'){ let p=document.getElementById('pauta'); if(p) p.focus(); } window.scrollTo({top:0,behavior:'smooth'}); }
 
 novoNumAta();
 let pres=document.getElementById('presidente'); if(pres) pres.value='PR ELIEZER MIRANDA BARBOSA';
@@ -804,10 +811,17 @@ async function carregarCadastro(){
     if(!Array.isArray(j)||!j.length) return;
     CADASTRO_LISTA=j.map(x=>{
       let k={}; Object.keys(x).forEach(ch=>k[ch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,'')]=x[ch]);
+            const txt = ch => String(k[ch]||'').trim().toUpperCase();
+      const chaveAA = Object.keys(k).find(ch => ch.startsWith('funcaodepart'));
+      const chaveAB = Object.keys(k).find(ch => ch.startsWith('outrasfunc'));
+      const x  = txt('qfuncao');
+      const y  = txt('qfuncaocg');
+      const aa = chaveAA ? txt(chaveAA).normalize('NFD').replace(/[\u0300-\u036f]/g,'') : '';
+      const ab = chaveAB ? txt(chaveAB) : '';
       return {
         nome:String(k.nomecompleto||k.nome||'').trim().toUpperCase(),
         congregacao:String(k.congregacao||k.cong||'').trim().toUpperCase(),
-        funcao:String(k.funcao||k.cargo||k.funcaoigreja||'').trim().toUpperCase()
+        funcao: x || y || (aa==='LIDER' ? 'LIDER' : '') || ab || 'COMPLETAR O CADASTRO DA PESSOA'
       };
     }).filter(x=>x.nome);
     if(CADASTRO_LISTA.length) localStorage.setItem('scorf_cadastro',JSON.stringify(CADASTRO_LISTA));
@@ -903,4 +917,306 @@ carregarCadastro();
 
   // digitou de novo ou clicou fora, desmarca
   document.addEventListener('input', limparMarca, true);
+})();
+
+// ESCOLHEU NA LISTA = FOCUS JÁ VAI PRO PRÓXIMO CAMPO
+(function(){
+  const PROXIMO = {
+    sugCong:    'tipo',
+    sugTipo:    'horaIni',
+    sugResp:    'oracaoJoelhos',
+    sugQuem:    'tempoOracao',
+    sugCantou:  'qtdHino',
+    sugAvisos:  'leitura',
+    sugLeitura: 'livro',
+    sugLivro:   'capVers',
+    sugDisc:    'discCong1',
+    sugRec:     'recCong1'
+  };
+  // Disc Cong e Rec Cong: próximo é o botão + (Enter adiciona)
+  const PROXIMO_BOTAO = {
+    sugDiscCong: '#discCong1 + button',
+    sugRecCong:  '#recCong1 + button'
+  };
+
+  document.addEventListener('click', e=>{
+    const div = e.target.closest('div');
+    if(!div || !div.parentElement) return;
+    const sugId = div.parentElement.id;
+    if(!sugId || !sugId.startsWith('sug')) return;
+
+    // espera o clique original preencher o campo primeiro
+    setTimeout(()=>{
+      let alvo = null;
+      if(PROXIMO[sugId]) alvo = document.getElementById(PROXIMO[sugId]);
+      else if(PROXIMO_BOTAO[sugId]) alvo = document.querySelector(PROXIMO_BOTAO[sugId]);
+      if(alvo) alvo.focus();
+    }, 60);
+  });
+})();
+
+// ENTER SEGUE A ORDEM DA TELA, NÃO A ORDEM DO ids
+(function(){
+  const ORDEM = [
+    'congregacao','tipo','horaIni','horaFim',
+    'responsavel','oracaoJoelhos','quemIniciou','tempoOracao',
+    'quemCantou','qtdHino','numHinos','numHinos2','numHinos3',
+    'respAvisos','leitura','livro','capVers',
+    'disc1Input','fechada','rec1Input','alteracao'
+  ];
+
+  document.addEventListener('keydown', e=>{
+    if(e.key !== 'Enter') return;
+    const id = e.target.id;
+    const i = ORDEM.indexOf(id);
+    if(i < 0) return;
+    // Disciplina/Reconciliação com nome: Enter adiciona, não pula
+    if((id==='disc1Input' || id==='rec1Input') && e.target.value.trim()) return;
+
+    // lista aberta: o Enter é da lista, não pula
+    const caixa = e.target.closest('.f');
+    const sug = caixa ? caixa.querySelector('div[id^="sug"]') : null;
+    if(sug && sug.style.display !== 'none' && sug.querySelectorAll('div').length) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    // próximo da ordem, pulando campo congelado (hino 2 e 3)
+    for(let j = i + 1; j < ORDEM.length; j++){
+      const prox = document.getElementById(ORDEM[j]);
+      if(prox && !prox.disabled){ prox.focus(); return; }
+    }
+  }, true); // capture: roda antes do Enter antigo
+})();
+
+// PAUTA SÓ DEPOIS DE SALVAR A PÁGINA ANTERIOR
+(function(){
+  window.numAtaSalvo = '';
+
+  // Trava a entrada na Pauta
+  document.addEventListener('click', e=>{
+    if(e.target.id !== 'btnAta') return;
+    if(e.target.textContent.trim() !== 'Pauta') return; // é o Voltar, libera
+    const num = document.getElementById('numAta').value;
+    const pauta = document.getElementById('pauta').value.trim();
+    if(window.numAtaSalvo === num || pauta) return; // já salvou, ou ata editada que já tem pauta
+    // Nada preenchido ainda: entra sem aviso
+    const camposInfo = ['congregacao','tipo','horaIni','horaFim','responsavel','quemIniciou','tempoOracao','quemCantou','qtdHino','respAvisos','leitura','livro','capVers','disc1Input','discCong1','rec1Input','recCong1'];
+    const temInfo = camposInfo.some(id => (document.getElementById(id)?.value || '').trim())
+      || listaDiscArr.length || listaRecArr.length;
+    if(!temInfo) return;
+    e.preventDefault();
+    e.stopPropagation();
+    msgScorf('SALVE PRIMEIRO AS INFORMAÇÕES\nDA PÁGINA ANTERIOR', 'btnSalvar');
+  }, true);
+
+  // Salvar em 2 etapas: 1ª sem pauta guarda e libera, 2ª com pauta finaliza
+  const salvarOriginal = salvar;
+  salvar = async function(){
+    const antes = getForm();
+    const extras = {};
+    ['numHinos2','numHinos3','capVers'].forEach(id=>{
+      extras[id] = document.getElementById(id)?.value || '';
+    });
+
+    // Já tem pauta: salva normal e limpa tudo
+    if(antes.pauta || !antes.congregacao){
+      await salvarOriginal();
+      return;
+    }
+
+    // 1ª etapa: salva o cadastro
+    // 1ª etapa: salva o cadastro
+    const ok = await salvarOriginal();
+    if(ok === false) return; // faltou campo, não libera a Pauta
+
+    // Restaura os campos que o limpar() apagou, na mesma ata
+    ids.forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.value = antes[id] || '';
+    });
+    Object.keys(extras).forEach(id=>{
+      const el = document.getElementById(id);
+      if(el) el.value = extras[id];
+    });
+    listaDiscArr = antes.disc1 ? antes.disc1.split(' ; ').filter(Boolean) : [];
+    listaRecArr  = antes.rec1  ? antes.rec1.split(' ; ').filter(Boolean)  : [];
+    renderDisc(); renderRec();
+    if(typeof atualizarHinos === 'function') atualizarHinos();
+
+    window.numAtaSalvo = antes.numAta;
+    msgScorf('CADASTRO SALVO ✅\nAGORA PODE DIGITAR A PAUTA');
+    trocarAba('ata');
+  };
+})();
+
+// RASCUNHO DA PAUTA: CAIU A NET OU FECHOU, VOLTA ONDE PAROU
+(function(){
+  const CHAVE = 'scorf_rascunho';
+  let ultimoTexto = null;
+
+  function gravarRascunho(){
+    const pauta = document.getElementById('pauta');
+    if(!pauta || !pauta.value.trim()) return;
+    if(pauta.value === ultimoTexto) return;
+    ultimoTexto = pauta.value;
+    const r = getForm();
+    ['numHinos2','numHinos3','capVers'].forEach(id=>{
+      r[id] = document.getElementById(id)?.value || '';
+    });
+    r._disc = [...listaDiscArr];
+    r._rec = [...listaRecArr];
+    localStorage.setItem(CHAVE, JSON.stringify(r));
+  }
+
+  // digitando
+  document.getElementById('pauta')?.addEventListener('input', gravarRascunho);
+  // falando: a voz não dispara input, então confere de tempos em tempos
+  setInterval(gravarRascunho, 700);
+  window.addEventListener('beforeunload', gravarRascunho);
+
+  // Salvou de verdade ou limpou: apaga o rascunho
+  const limparAntes = limpar;
+  limpar = function(){
+    localStorage.removeItem(CHAVE);
+    ultimoTexto = null;
+    limparAntes();
+  };
+
+  // Ao abrir: tem rascunho? restaura tudo e cai na Pauta
+  try{
+    const r = JSON.parse(localStorage.getItem(CHAVE) || 'null');
+    if(r && r.pauta){
+      ids.forEach(id=>{
+        const el = document.getElementById(id);
+        if(el) el.value = r[id] || '';
+      });
+      ['numHinos2','numHinos3','capVers'].forEach(id=>{
+        const el = document.getElementById(id);
+        if(el) el.value = r[id] || '';
+      });
+      listaDiscArr = r._disc || [];
+      listaRecArr = r._rec || [];
+      renderDisc(); renderRec();
+      if(typeof atualizarHinos === 'function') atualizarHinos();
+      document.getElementById('capVers')?.dispatchEvent(new Event('change'));
+      ultimoTexto = r.pauta;
+      window.numAtaSalvo = r.numAta; // cadastro já tinha sido salvo
+      trocarAba('ata');
+      const st = document.getElementById('statusVoz');
+      if(st) st.textContent = 'SCORF - ♻️ RASCUNHO RESTAURADO, CONTINUE DE ONDE PAROU';
+      const p = document.getElementById('pauta');
+      p.focus();
+      p.setSelectionRange(p.value.length, p.value.length);
+    }
+  }catch(e){}
+})();
+
+// ORAÇÃO JOELHOS: SIM PEDE O NOME, NÃO TRAVA RESPONSÁVEL E TEMPO
+(function(){
+  const sel = document.getElementById('oracaoJoelhos');
+  const quem = document.getElementById('quemIniciou');
+  const tempo = document.getElementById('tempoOracao');
+  if(!sel || !quem || !tempo) return;
+
+  function aplicar(focar){
+    const sim = sel.value === 'SIM';
+    quem.disabled = !sim;
+    tempo.disabled = !sim;
+    quem.style.opacity = sim ? '1' : '.45';
+    tempo.style.opacity = sim ? '1' : '.45';
+    if(!sim){
+      quem.value = '';
+      tempo.value = '';
+      const func = document.getElementById('funcIniciou');
+      if(func) func.value = '';
+      const sug = document.getElementById('sugQuem');
+      if(sug) sug.style.display = 'none';
+    }
+    if(sim && focar) quem.focus();
+  }
+
+  sel.addEventListener('change', ()=>aplicar(true));
+  aplicar(false);
+
+  // Limpar/editar/restaurar mudam o select sem disparar change: confere e acerta
+  setInterval(()=>{
+    const sim = sel.value === 'SIM';
+    if(quem.disabled === sim) aplicar(false);
+  }, 500);
+})();
+
+// SÓ ACEITA NOME QUE TÁ NA LISTA
+(function(){
+  const TIPOS=['ASSEMBLEIA GERAL','CEIA E BATISMO','CEIA MENSAL','COORDENADOR DE SETOR','DIREGENTE DE CONGREGAÇAO','DIRETORIA GERAL','FIM DE ANO','LIDERES DE DEPARTAMENTO','MINISTERIO GERAL','MISSOES','PASTOR DE CAMPO','POSSE DE DIRIGENTE','VIGILIA NO MONTE'];
+  const LIVROS=['GÊNESIS','ÊXODO','LEVÍTICO','NÚMEROS','DEUTERONÔMIO','JOSUÉ','JUÍZES','RUTE','1 SAMUEL','2 SAMUEL','1 REIS','2 REIS','1 CRÔNICAS','2 CRÔNICAS','ESDRAS','NEEMIAS','ESTER','JÓ','SALMOS','PROVÉRBIOS','ECLESIASTES','CANTARES','ISAÍAS','JEREMIAS','LAMENTAÇÕES','EZEQUIEL','DANIEL','OSEIAS','JOEL','AMÓS','OBADIAS','JONAS','MIQUEIAS','NAUM','HABACUQUE','SOFONIAS','AGEU','ZACARIAS','MALAQUIAS','MATEUS','MARCOS','LUCAS','JOÃO','ATOS','ROMANOS','1 CORÍNTIOS','2 CORÍNTIOS','GÁLATAS','EFÉSIOS','FILIPENSES','COLOSSENSES','1 TESSALONICENSES','2 TESSALONICENSES','1 TIMÓTEO','2 TIMÓTEO','TITO','FILEMOM','HEBREUS','TIAGO','1 PEDRO','2 PEDRO','1 JOÃO','2 JOÃO','3 JOÃO','JUDAS','APOCALIPSE'];
+  const semAcento = s => (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+
+  const validarAntes = validarObrigatorios;
+  validarObrigatorios = function(){
+    if(!validarAntes()) return false;
+    const v = id => (document.getElementById(id)?.value || '').trim().toUpperCase();
+    const fora = (nome, id) => { msgScorf(nome+' não está catalogado no cadastro\nPor gentileza, reveja situação', id); return false; };
+
+    // Congregações
+    if(IGREJAS_LISTA.length){
+      const nomes = IGREJAS_LISTA.map(x => (x.nome||'').trim().toUpperCase());
+      if(v('congregacao') && !nomes.includes(v('congregacao'))) return fora('LOCAL DE REALIZAÇÃO', 'congregacao');
+      if(v('discCong1') && !nomes.includes(v('discCong1'))) return fora('DISC CONG 1', 'discCong1');
+      if(v('recCong1') && !nomes.includes(v('recCong1'))) return fora('REC CONG 1', 'recCong1');
+    }
+    // Tipo e Livro
+    if(v('tipo') && !TIPOS.map(semAcento).includes(semAcento(v('tipo')))) return fora('TIPO REUNIÃO', 'tipo');
+    if(v('livro') && !LIVROS.map(semAcento).includes(semAcento(v('livro')))) return fora('LIVRO', 'livro');
+    // Pessoas do cadastro
+    if(CADASTRO_LISTA.length){
+      const pessoas = CADASTRO_LISTA.map(x => x.nome);
+      const campos = [
+        ['responsavel','RESPONSÁVEL PELA REUNIÃO'],
+        ['quemIniciou','RESPONSAVEL ORAÇÃO DE JOELHOS'],
+        ['quemCantou','QUEM CANTOU HINO HARPA'],
+        ['respAvisos','RESPONSÁVEL AVISOS'],
+        ['leitura','LEITURA BÍBLICA'],
+        ['disc1Input','DISCIPLINA 1'],
+        ['rec1Input','RECONCILIAÇÃO 1']
+      ];
+      for(const [id, nome] of campos){
+        if(v(id) && !pessoas.includes(v(id))) return fora(nome, id);
+      }
+    }
+    return true;
+  };
+})();
+
+// Nº HINOS NÃO PODE REPETIR
+(function(){
+  const validarAntes = validarObrigatorios;
+  validarObrigatorios = function(){
+    if(!validarAntes()) return false;
+    const ids = ['numHinos','numHinos2','numHinos3'];
+    const vistos = {};
+    for(const id of ids){
+      const el = document.getElementById(id);
+      const v = (el?.value || '').trim();
+      if(!v || el.disabled) continue;
+      if(vistos[v]){
+        msgScorf('Nº HINO '+v+' repetido\nTroca esse número', id);
+        return false;
+      }
+      vistos[v] = id;
+    }
+    return true;
+  };
+})();
+
+// AVISO DE CADASTRO INCOMPLETO NÃO GRAVA NA ATA
+(function(){
+  const getFormAntes = getForm;
+  getForm = function(){
+    const o = getFormAntes();
+    ['funcResp','funcIniciou','funcCantou','funcAvisos','funcLeitura'].forEach(id=>{
+      if(o[id] === 'COMPLETAR O CADASTRO DA PESSOA') o[id] = '';
+    });
+    return o;
+  };
 })();
