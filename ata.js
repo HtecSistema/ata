@@ -1454,3 +1454,171 @@ renderRec=function(){
   `;
   document.head.appendChild(estilo);
 })();
+
+
+// PDF DA ATA - MONTA O TEXTO COM OS CAMPOS E BAIXA DIRETO
+function gerarPDF(){
+  const o=getForm();
+  const capVers=document.getElementById('capVers')?.value||'';
+  const pautaOriginal=document.getElementById('pauta')?.value.trim()||'';
+  const meses=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+  const minusculas=['de','da','do','das','dos','e','a','o','as','os','em','na','no','nas','nos'];
+
+  function nomeProprio(s){
+    return String(s||'').trim().toLowerCase().split(/\s+/)
+      .map((p,i)=> (i>0 && minusculas.includes(p)) ? p : p.charAt(0).toUpperCase()+p.slice(1))
+      .join(' ');
+  }
+  function anoExtenso(a){
+    a=parseInt(a,10);
+    if(a>=2000 && a<2100){
+      const resto=a-2000;
+      return 'dois mil'+(resto ? ' e '+numExtensoHino(resto) : '');
+    }
+    return String(a);
+  }
+  function horaExtenso(h){
+    const m=String(h||'').match(/^(\d{1,2}):(\d{2})$/);
+    if(!m) return h||'';
+    const horas=['zero','uma','duas','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove','vinte','vinte e uma','vinte e duas','vinte e três'];
+    const hh=parseInt(m[1],10), mm=parseInt(m[2],10);
+    let txt=horas[hh]+(hh===1?' hora':' horas');
+    if(mm) txt+=' e '+numExtensoHino(mm)+(mm===1?' minuto':' minutos');
+    return txt;
+  }
+
+  function duracaoExtenso(s){
+    s=String(s||'').trim().toLowerCase();
+    if(!s) return '';
+    const relogio=s.match(/^(\d{1,2}):(\d{2})$/);
+    let h=0, min=0;
+    if(relogio){ h=parseInt(relogio[1],10); min=parseInt(relogio[2],10); }
+    else{
+      const mh=s.match(/(\d+)\s*h/);
+      const mm=s.match(/(\d+)\s*min/);
+      if(mh) h=parseInt(mh[1],10);
+      if(mm) min=parseInt(mm[1],10);
+      if(!mh && !mm && /^\d+$/.test(s)) min=parseInt(s,10);
+      if(!h && !min) return s;
+    }
+    const partes=[];
+    if(h) partes.push((h===1?'uma':h===2?'duas':numExtensoHino(h))+(h===1?' hora':' horas'));
+    if(min) partes.push(numExtensoHino(min)+(min===1?' minuto':' minutos'));
+    return partes.join(' e ');
+  }
+
+  function capituloExtenso(){
+    const m=capVers.match(/^(\d+)\.(\d+)-(\d+)$/);
+    if(!m) return '';
+    return 'capítulo '+numExtensoHino(m[1])+
+      ', versículo '+numExtensoHino(m[2])+
+      ' ao versículo '+numExtensoHino(m[3]);
+  }
+
+  let dataTxt=o.dataAta;
+  const m=o.dataAta.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(m){
+    const dia=parseInt(m[1],10);
+    dataTxt='Aos '+(dia===1?'primeiro dia':numExtensoHino(dia)+' dias')+
+      ' do mês de '+meses[parseInt(m[2],10)-1]+
+      ' do ano de '+anoExtenso(m[3]);
+  }
+
+  const pessoa=(nome,funcao)=> nome ? nomeProprio(nome)+(funcao?', '+nomeProprio(funcao):'') : '';
+  const paragrafos=[];
+
+  paragrafos.push(
+    dataTxt+', às '+horaExtenso(o.horaIni)+', realizou-se a reunião de '+
+    nomeProprio(o.tipo)+', na congregação '+nomeProprio(o.congregacao)+
+    (o.endCong?', localizada à '+nomeProprio(o.endCong):'')+
+    ', sob a presidência de '+pessoa(o.presidente,'PRESIDENTE')+
+    (o.responsavel?', sendo responsável pela reunião '+pessoa(o.responsavel,o.funcResp):'')+'.'
+  );
+
+  if(o.oracaoJoelhos==='SIM' && o.quemIniciou){
+    paragrafos.push(
+      'A reunião foi iniciada com oração de joelhos, conduzida por '+
+      pessoa(o.quemIniciou,o.funcIniciou)+
+       (o.tempoOracao?', com duração de '+duracaoExtenso(o.tempoOracao):'')+'.'
+    );
+  }
+
+  if(o.quemCantou){
+    const nums=(o.numHinos.match(/\d+/g)||[]).map(n=>numExtensoHino(n));
+    const listaHinos=nums.length<2 ? (nums[0]||'')
+      : nums.slice(0,-1).join(', ')+' e '+nums[nums.length-1];
+    paragrafos.push(
+      'Em seguida, '+pessoa(o.quemCantou,o.funcCantou)+' entoou '+
+      (o.qtdHino?o.qtdHino+' hino(s) da Harpa Cristã':'hinos da Harpa Cristã')+
+      (listaHinos?', sendo '+(nums.length===1?'o hino, ':'os hinos, ')+listaHinos:'')+'.'
+    );
+  }
+
+  if(o.leitura){
+    const cap=capituloExtenso();
+    paragrafos.push(
+      'A leitura bíblica foi realizada por '+pessoa(o.leitura,o.funcLeitura)+
+      (o.livro?', no livro de '+nomeProprio(o.livro):'')+
+      (cap?', '+cap:'')+'.'
+    );
+  }
+
+  if(o.respAvisos){
+    paragrafos.push('Os avisos foram apresentados por '+pessoa(o.respAvisos,o.funcAvisos)+'.');
+  }
+
+  if(pautaOriginal) paragrafos.push(pautaOriginal);
+
+  if(o.disc1){
+    paragrafos.push('Na ocasião, foi(ram) colocado(s) em disciplina: '+
+      o.disc1.split(' ; ').map(x=>{
+        const p=x.split(' - ');
+        return nomeProprio(p[0])+(p[1]?' - '+nomeProprio(p.slice(1).join(' - ')):'');
+      }).join('; ')+'.');
+  }
+
+  if(o.rec1){
+    paragrafos.push('Na ocasião, foi(ram) reconciliado(s): '+
+      o.rec1.split(' ; ').map(x=>{
+        const p=x.split(' - ');
+        return nomeProprio(p[0])+(p[1]?' - '+nomeProprio(p.slice(1).join(' - ')):'');
+      }).join('; ')+'.');
+  }
+
+  paragrafos.push(
+    'Nada mais havendo a tratar, a reunião foi encerrada às '+horaExtenso(o.horaFim)+
+    '. E, para constar, eu, '+(o.usuario?nomeProprio(o.usuario):'____________________')+
+    ', lavrei a presente ata, que vai assinada por mim e pelo presidente.'
+  );
+
+  const { jsPDF }=window.jspdf;
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const margem=20, largura=170;
+  let y=25;
+
+  doc.setFont('times','bold'); doc.setFontSize(15);
+  doc.text('ATA DE REUNIÃO',105,y,{align:'center'}); y+=8;
+  doc.setFont('times','normal'); doc.setFontSize(12);
+  doc.text('Nº '+o.numAta+'  -  '+nomeProprio(o.congregacao),105,y,{align:'center'}); y+=14;
+
+  doc.setFontSize(13);
+  paragrafos.forEach(p=>{
+    const texto='          '+p;
+    const altura=doc.splitTextToSize(texto,largura).length*7.5;
+    if(y+altura>275 && altura<250){ doc.addPage(); y=25; }
+    doc.text(texto,margem,y,{align:'justify',maxWidth:largura,lineHeightFactor:1.5});
+    y+=altura+4;
+  });
+
+  y+=25;
+  if(y>260){ doc.addPage(); y=40; }
+  doc.setFontSize(11);
+  doc.line(margem,y,margem+75,y);
+  doc.line(115,y,190,y);
+  doc.text(nomeProprio(o.usuario),margem+37.5,y+6,{align:'center'});
+  doc.text('Secretário(a)',margem+37.5,y+12,{align:'center'});
+  doc.text(nomeProprio(o.presidente),152.5,y+6,{align:'center'});
+  doc.text('Presidente',152.5,y+12,{align:'center'});
+
+  doc.save('ata-'+o.numAta+'.pdf');
+}
