@@ -424,7 +424,7 @@ function render(){
   let pesqEl=document.getElementById('pesquisa'); if(!pesqEl) return;
   let q=(pesqEl.value||'').toUpperCase();
   let todos=[...pendentes.map(d=>({...d,_origem:'pendente'})), ...dados.map(d=>({...d,_origem:'planilha'}))];
-  let lista=todos.filter(d=>ids.map(id=>d[id]||'').join(' ').toUpperCase().includes(q)).slice(0,20);
+  let lista=todos.filter(d=>ids.map(id=>d[id]||'').join(' ').toUpperCase().includes(q));
   document.getElementById('tbody').innerHTML=lista.map((d,i)=>{
 
 let vals=[d.numAta,fmtData(d.dataAta),d.congregacao,d.endCong,d.tipo,d.pauta,d.horaIni,d.horaFim,d.usuario,d.presidente,d.responsavel,d.funcResp,d.quemIniciou,d.funcIniciou,d.tempoOracao,d.quemCantou,d.funcCantou,d.qtdHino,d.numHinos,d.leitura,d.funcLeitura,d.livro,d.capitulo,d.versA,d.versAte,d.respAvisos,d.funcAvisos,d.disc1,d.discCong1,d.rec1,d.recCong1,d.fechada,d.alteracao,d.matriculaVoz,d.nomeVoz,d.oracaoJoelhos];
