@@ -277,6 +277,11 @@ async function salvar(){
 }
 
 function limpar(){
+  if(document.getElementById('abaPesquisa')?.style.display==='block'){
+    const p=document.getElementById('pesquisa');
+    p.value=''; render(); p.focus();
+    return;
+  }
   ids.forEach(id=>{ let el=document.getElementById(id); if(el && id!=='presidente'&&id!=='numAta') el.value=''; });
   // Campos que não estão no ids e por isso não limpavam
   ['numHinos2','numHinos3','capVers','disc1Input','rec1Input','discCong1','recCong1'].forEach(id=>{
@@ -470,7 +475,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowUp'){ e.preventDefault(); selRow=Math.max(selRow-1,0); rows[selRow].focus(); selecionar(rows[selRow],selRow); }
   else if(e.key==='Enter' && foco.closest('#tbody')){ e.preventDefault(); rows[selRow]?.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); }
 });
-function trocarAba(qual){ let cadastro=document.getElementById('abaCadastro'); let ata=document.getElementById('abaAta'); let pesquisa=document.getElementById('abaPesquisa'); let btnSalvar=document.getElementById('btnSalvar'); let btnLimpar=document.getElementById('btnLimpar'); let btnNovo=document.getElementById('btnNovo'); let btnAta=document.getElementById('btnAta'); let btnPesquisa=document.getElementById('btnPesquisa'); if(cadastro) cadastro.style.display=qual==='cadastro'?'flex':'none'; if(ata) ata.style.display=qual==='ata'?'block':'none'; if(pesquisa) pesquisa.style.display=qual==='pesquisa'?'block':'none'; let travado=qual==='pesquisa'; if(btnSalvar) btnSalvar.disabled=travado; if(btnLimpar) btnLimpar.disabled=travado; if(btnNovo) btnNovo.disabled=travado; if(btnAta){ if(qual==='ata'){ btnAta.textContent='Voltar'; btnAta.onclick=()=>trocarAba('cadastro'); } else{ btnAta.textContent='Pauta'; btnAta.onclick=()=>trocarAba('ata'); } } if(btnPesquisa){ if(qual==='pesquisa'){ btnPesquisa.textContent='Voltar'; btnPesquisa.onclick=()=>trocarAba('cadastro'); } else{ btnPesquisa.textContent='Pesquisa'; btnPesquisa.onclick=()=>trocarAba('pesquisa'); } } if(qual==='pesquisa'){ render(); let p=document.getElementById('pesquisa'); if(p) p.focus(); } if(qual==='ata'){ let p=document.getElementById('pauta'); if(p) p.focus(); } window.scrollTo({top:0,behavior:'smooth'}); }
+function trocarAba(qual){ let cadastro=document.getElementById('abaCadastro'); let ata=document.getElementById('abaAta'); let pesquisa=document.getElementById('abaPesquisa'); let btnSalvar=document.getElementById('btnSalvar'); let btnLimpar=document.getElementById('btnLimpar'); let btnNovo=document.getElementById('btnNovo'); let btnAta=document.getElementById('btnAta'); let btnPesquisa=document.getElementById('btnPesquisa'); if(cadastro) cadastro.style.display=qual==='cadastro'?'flex':'none'; if(ata) ata.style.display=qual==='ata'?'block':'none'; if(pesquisa) pesquisa.style.display=qual==='pesquisa'?'block':'none'; let travado=qual==='pesquisa'; if(btnSalvar) btnSalvar.disabled=travado; if(btnLimpar) btnLimpar.disabled=false; if(btnNovo) btnNovo.disabled=travado; if(btnAta){ if(qual==='ata'){ btnAta.textContent='Voltar'; btnAta.onclick=()=>trocarAba('cadastro'); } else{ btnAta.textContent='Pauta'; btnAta.onclick=()=>trocarAba('ata'); } } if(btnPesquisa){ if(qual==='pesquisa'){ btnPesquisa.textContent='Voltar'; btnPesquisa.onclick=()=>trocarAba('cadastro'); } else{ btnPesquisa.textContent='Pesquisa'; btnPesquisa.onclick=()=>trocarAba('pesquisa'); } } if(qual==='pesquisa'){ render(); let p=document.getElementById('pesquisa'); if(p) p.focus(); } if(qual==='ata'){ let p=document.getElementById('pauta'); if(p) p.focus(); } window.scrollTo({top:0,behavior:'smooth'}); }
 
 novoNumAta();
 let pres=document.getElementById('presidente'); if(pres) pres.value='PR ELIEZER MIRANDA BARBOSA';
