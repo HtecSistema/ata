@@ -191,7 +191,7 @@ campos.forEach((c,i)=>{c.addEventListener('keydown',e=>{if(e.key==='Enter' && c.
   if(sugAberta(c.id)) return; // deixa o bloco da lista resolver
   e.preventDefault(); campos[i+1]?campos[i+1].focus():salvar()
 }})});
-function getForm(){ let o={}; ids.forEach(id=>{ let el=document.getElementById(id); if(el) o[id]=el.value.trim().toUpperCase(); else o[id]=''; }); 
+function getForm(){ let o={}; ids.forEach(id=>{ let el=document.getElementById(id); if(el) o[id]= id==='pauta' ? el.value.trim() : el.value.trim().toUpperCase(); else o[id]=''; }); 
 let nomeSolto=(document.getElementById('disc1Input')?.value||'').trim().toUpperCase();
 let congSolta=(document.getElementById('discCong1')?.value||'').trim().toUpperCase();
 let todosDisc=[...listaDiscArr];
@@ -412,7 +412,7 @@ async function iniciarVoz(){
         let falado=e.results[i][0].transcript.trim();
         if(!falado) continue;
         let pauta=document.getElementById('pauta');
-        pauta.value=(pauta.value ? pauta.value+' ' : '')+falado.toUpperCase();
+        pauta.value=(pauta.value ? pauta.value+' ' : '')+falado;
       }
     }
   };
@@ -1460,7 +1460,8 @@ renderRec=function(){
 function gerarPDF(){
   const o=getForm();
   const capVers=document.getElementById('capVers')?.value||'';
-  const pautaOriginal=document.getElementById('pauta')?.value.trim()||'';
+  const pautaOriginal=(document.getElementById('pauta')?.value.trim().toLowerCase()||'')
+    .replace(/(^\s*|[.!?]\s+)([a-zà-ú])/g,(t,antes,letra)=>antes+letra.toUpperCase());
   const meses=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   const minusculas=['de','da','do','das','dos','e','a','o','as','os','em','na','no','nas','nos'];
 
@@ -1629,4 +1630,43 @@ function gerarPDF(){
   doc.text('Presidente',152.5,y+12,{align:'center'});
 
   doc.save('ata-'+o.numAta+'.pdf');
+}
+
+// CORREÇÃO ORTOGRÁFICA E GRAMATICAL DA PAUTA
+async function corrigirPauta(){
+  const campo=document.getElementById('pauta');
+  const status=document.getElementById('statusVoz');
+  let texto=campo.value.trim().toLowerCase();
+  if(!texto){ msgScorf('DIGITE A ATA PRIMEIRO'); return; }
+  status.textContent='Corrigindo...';
+
+  // primeira letra de cada frase em minúscula, senão ele acha que é nome próprio
+  const envio=texto.replace(/(^\s*|[.!?]\s+)([A-ZÀ-Ú])/g,
+    (t,antes,letra)=>antes+letra.toLowerCase());
+
+  try{
+    const r=await fetch('https://api.languagetool.org/v2/check',{
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({text:envio,language:'pt-BR'})
+    });
+    const dados=await r.json();
+    let corrigido=envio;
+    const erros=(dados.matches||[]).filter(e=>e.replacements && e.replacements.length
+      && e.replacements[0].value!==envio.slice(e.offset,e.offset+e.length));
+    erros.sort((a,b)=>b.offset-a.offset).forEach(e=>{
+      corrigido=corrigido.slice(0,e.offset)+e.replacements[0].value+corrigido.slice(e.offset+e.length);
+    });
+
+    // volta a maiúscula no começo de cada frase
+    corrigido=corrigido.replace(/(^\s*|[.!?]\s+)([a-zà-ú])/g,
+      (t,antes,letra)=>antes+letra.toUpperCase());
+
+    campo.value=corrigido;
+    status.textContent=erros.length
+      ? erros.length+' correção(ões) feita(s). Confira o texto.'
+      : 'Nenhum erro encontrado.';
+  }catch(e){
+    status.textContent='Sem internet pra corrigir agora.';
+  }
 }
