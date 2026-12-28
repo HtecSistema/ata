@@ -1545,7 +1545,7 @@ function gerarPDF(){
 
   if(o.oracaoJoelhos==='SIM' && o.quemIniciou){
     paragrafos.push(
-      'A reunião foi iniciada com oração de joelhos, conduzida por '+
+      'A reunião foi iniciada com oração de joelhos, conduzida pelo(a) '+
       pessoa(o.quemIniciou,o.funcIniciou)+
        (o.tempoOracao?', com duração de '+duracaoExtenso(o.tempoOracao):'')+'.'
     );
