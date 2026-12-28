@@ -123,7 +123,12 @@
   <p id="statusVoz" style="font-size:12px;font-weight:800;color:#6b7280;text-align:center">Clique em Falar ata e dite o texto.</p>
   </div>
 <div id="abaPesquisa" class="card" style="display:none">
-  <div class="pesq"><input id="pesquisa" placeholder="Pesquisar: código, congregação, presidente, pauta..." oninput="render()"><button onclick="render()" title="Buscar">🔍</button><button onclick="carregarDaPlanilha()" title="Atualizar">↻</button></div>
+
+  <div class="pesq"><input id="pesquisa" placeholder="Pesquisar: código, congregação, presidente, pauta..." oninput="render()"><button onclick="render()" title="Buscar">🔍</button><button onclick="atualizarComBarra()" title="Atualizar">↻</button></div>
+  <div id="barraAtualizar" style="display:none;height:18px;background:#e5e7eb;border-radius:9px;overflow:hidden;margin:6px 0;position:relative">
+    <div id="barraAtualizarFill" style="height:100%;width:0%;background:#16a34a;transition:width .2s"></div>
+    <span id="barraAtualizarTxt" style="position:absolute;inset:0;text-align:center;font-size:12px;font-weight:800;color:#0f2a4a;line-height:18px">0%</span>
+  </div>
   <div class="foot"><span>Mostrando até 20 por página • Use ↑ ↓ na tabela</span><span id="contador"></span></div>
   <div class="wrap">
     <table id="tab">
