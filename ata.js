@@ -843,7 +843,16 @@ carregarCadastro();
         const p=achados[parseInt(div.dataset.i)];
         inp.value=p.nome;
         const dest=document.getElementById(idDestino);
-        if(dest) dest.value=(idDestino==='discCong1'||idDestino==='recCong1')?p.congregacao:p.funcao;
+        if(dest){
+          if(idDestino==='discCong1'||idDestino==='recCong1'){
+            dest.value=p.congregacao;
+          } else if(p.funcao==='COMPLETAR O CADASTRO DA PESSOA'){
+            dest.value='';
+            msgScorf('COMPLETAR O CADASTRO DA PESSOA\n'+p.nome+'\nPrecisa informar a função dela no formulário de cadastro', idInput);
+          } else {
+            dest.value=p.funcao;
+          }
+        }
         sug.style.display='none'; inp.focus();
       }; });
     });
@@ -1216,5 +1225,78 @@ carregarCadastro();
       if(o[id] === 'COMPLETAR O CADASTRO DA PESSOA') o[id] = '';
     });
     return o;
+  };
+})();
+
+// AGUARDE SALVANDO
+(function(){
+  const div=document.createElement('div');
+  div.id='aguardeSalvar';
+  div.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;align-items:center;justify-content:center';
+  div.innerHTML='<div style="background:#fff;border-radius:16px;padding:28px 34px;text-align:center;font-weight:800;font-size:16px;color:#0f2a4a">Aguarde, salvando dados...</div>';
+  document.body.appendChild(div);
+
+  const msgAntes=msgScorf;
+  msgScorf=function(texto,campo){
+    div.style.display='none';
+    msgAntes(texto,campo);
+  };
+
+  const salvarAntes=salvar;
+  salvar=async function(){
+    div.style.display='flex';
+    try{
+      return await salvarAntes();
+    }finally{
+      div.style.display='none';
+    }
+  };
+})();
+
+// HINOS JUNTOS NA PLANILHA, SEPARADOS NA TELA
+(function(){
+  const getFormAntes=getForm;
+  getForm=function(){
+    const o=getFormAntes();
+    const nums=['numHinos','numHinos2','numHinos3']
+      .map(id=>document.getElementById(id)?.value.trim())
+      .filter(Boolean);
+    o.numHinos = nums.length<2 ? (nums[0]||'')
+      : nums.slice(0,-1).join(', ')+' E '+nums[nums.length-1];
+    return o;
+  };
+
+  const editarAntes=editarPorNumAta;
+  editarPorNumAta=function(numAta,origem){
+    editarAntes(numAta,origem);
+    const campo=document.getElementById('numHinos');
+    const nums=(campo?.value||'').match(/\d+/g)||[];
+    ['numHinos','numHinos2','numHinos3'].forEach((id,i)=>{
+      const el=document.getElementById(id);
+      if(el) el.value=nums[i]||'';
+    });
+    const q=document.getElementById('qtdHino');
+    if(q && nums.length) q.value=nums.length;
+    if(typeof atualizarHinos==='function') atualizarHinos();
+    ['numHinos','numHinos2','numHinos3'].forEach((id,i)=>{
+      const el=document.getElementById(id);
+      if(el) el.value=nums[i]||'';
+    });
+  };
+})();
+
+// CAP VERS NA PESQUISA
+(function(){
+  const editarAntes=editarPorNumAta;
+  editarPorNumAta=function(numAta,origem){
+    editarAntes(numAta,origem);
+    const cap=document.getElementById('capitulo')?.value||'';
+    const va=document.getElementById('versA')?.value||'';
+    const vt=document.getElementById('versAte')?.value||'';
+    const campo=document.getElementById('capVers');
+    if(!campo) return;
+    const p=v=>String(v).padStart(2,'0');
+    campo.value = cap ? p(cap)+'.'+p(va||0)+(vt?'-'+p(vt):'') : '';
+    campo.dispatchEvent(new Event('input',{bubbles:true}));
   };
 })();
