@@ -1524,7 +1524,15 @@ function gerarPDF(){
       ' do ano de '+anoExtenso(m[3]);
   }
 
-  const pessoa=(nome,funcao)=> nome ? nomeProprio(nome)+(funcao?', '+nomeProprio(funcao):'') : '';
+  const funcoesAntes=['pastor','evangelista','presbitero','diacono','missionario','missionaria'];
+  const pessoa=(nome,funcao)=>{
+    if(!nome) return '';
+    if(!funcao) return nomeProprio(nome);
+    const f=String(funcao).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    return funcoesAntes.includes(f)
+      ? nomeProprio(funcao)+' '+nomeProprio(nome)
+      : nomeProprio(nome)+', '+nomeProprio(funcao);
+  };
   const paragrafos=[];
 
   paragrafos.push(
