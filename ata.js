@@ -1657,3 +1657,16 @@ async function corrigirPauta(){
     status.textContent='Sem internet pra corrigir agora.';
   }
 }
+
+// BOTÃO QUE VIRA VOLTAR FICA AZUL
+(function(){
+  function pintarVoltar(){
+    ['btnAta','btnPesquisa'].forEach(id=>{
+      const b=document.getElementById(id);
+      if(b) b.classList.toggle('btn-voltar', b.textContent.trim()==='Voltar');
+    });
+  }
+  new MutationObserver(pintarVoltar)
+    .observe(document.body,{subtree:true,childList:true,characterData:true});
+  pintarVoltar();
+})();
