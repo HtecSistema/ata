@@ -454,3 +454,20 @@ body{
     height:52px !important;
   }
 }
+
+/* FALAR ATA + CORRIGIR IGUAL OS LATERAIS */
+#abaAta .btns button{
+  background:linear-gradient(150deg,#f4f7fb 0%,#d7e3f1 100%) !important;
+  color:#0f2a4a !important;
+  border:1px solid #b9cadd !important;
+  border-radius:14px !important;
+  font-size:12px !important;
+  font-weight:900 !important;
+  letter-spacing:.5px;
+  box-shadow:0 5px 0 #a9bfd8, 0 10px 18px rgba(15,42,74,.14) !important;
+  transition:transform .07s, box-shadow .07s;
+}
+#abaAta .btns button:active{
+  transform:translateY(4px) !important;
+  box-shadow:0 1px 0 #a9bfd8, 0 3px 8px rgba(15,42,74,.10) !important;
+}
