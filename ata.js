@@ -710,7 +710,6 @@ function numExtensoHino(n){
       itens[idx>=0?idx:0].click();
     }
   });
-  sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
   sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
   document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
 })();
@@ -783,7 +782,6 @@ function dataParaInput(v){ return fmtData(v); }
       itens[idx>=0?idx:0].click();
     }
   });
-  sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
   sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
   document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
 })();
@@ -816,7 +814,6 @@ function dataParaInput(v){ return fmtData(v); }
         itens[idx>=0?idx:0].click();
       }
     });
-    sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
     sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
     document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
   }
@@ -893,7 +890,6 @@ carregarCadastro();
         itens[idx>=0?idx:0].click();
       }
     });
-    sug.addEventListener('touchstart',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } },{passive:false});
     sug.addEventListener('mousedown',e=>{ const d=e.target.closest('div'); if(d){ e.preventDefault(); d.click(); } });
     document.addEventListener('click',e=>{ if(!inp.contains(e.target)&&!sug.contains(e.target)) sug.style.display='none'; });
   }
@@ -909,12 +905,6 @@ carregarCadastro();
 (function(){
   let marcado = null;
 
-  function ehItemLista(el){
-    if(!el || el.tagName !== 'DIV') return false;
-    const pai = el.parentElement;
-    return pai && pai.id && pai.id.startsWith('sug');
-  }
-
   function limparMarca(){
     if(marcado){
       marcado.style.background = '';
@@ -923,9 +913,11 @@ carregarCadastro();
     }
   }
 
-  function tratar(e){
+  document.addEventListener('click', e=>{
     const div = e.target.closest('div');
-    if(!ehItemLista(div)) return;
+    if(!div || !div.parentElement) return;
+    const pai = div.parentElement;
+    if(!pai.id || !pai.id.startsWith('sug')) return;
 
     // 2º toque no mesmo item: libera, o código original preenche
     if(marcado === div){
@@ -940,13 +932,8 @@ carregarCadastro();
     marcado = div;
     div.style.background = '#0f2a4a';
     div.style.color = '#fff';
-  }
+  }, true); // capture: roda antes do click que preenche
 
-  // capture = roda antes dos touchstart/mousedown que já existem nas listas
-  document.addEventListener('touchstart', tratar, {capture:true, passive:false});
-  document.addEventListener('mousedown', tratar, {capture:true});
-
-  // digitou de novo ou clicou fora, desmarca
   document.addEventListener('input', limparMarca, true);
 })();
 
